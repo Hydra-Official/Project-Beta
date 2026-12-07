@@ -1,0 +1,20 @@
+<lint-module
+    format="1"
+    dir="/home/kira07/main/Projects/music/app"
+    name=":app"
+    type="APP"
+    maven="PulseMusic:app:unspecified"
+    agpVersion="9.5.3"
+    buildFolder="build"
+    bootClassPath="/home/kira07/Android/Sdk/platforms/android-37.2/android.jar:/home/kira07/Android/Sdk/build-tools/36.0.0/core-lambda-stubs.jar"
+    javaSourceLevel="17"
+    compileTarget="android-37.2"
+    neverShrinking="true"
+    highlightGradualR8Api="false">
+  <lintOptions
+      abortOnError="true"
+      absolutePaths="true"
+      checkReleaseBuilds="true"
+      explainIssues="true"/>
+  <variant name="debug"/>
+</lint-module>

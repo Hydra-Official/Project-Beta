@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.pulse.music.playback.MediaItemMapperTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-06T15:40:09.046Z" hostname="arch" time="0.002">
+  <properties/>
+  <testcase name="round-trip snapshot preserves local MediaStore track metadata" classname="com.pulse.music.playback.MediaItemMapperTest" time="0.002"/>
+  <testcase name="round-trip snapshot preserves Audius track metadata losslessly" classname="com.pulse.music.playback.MediaItemMapperTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

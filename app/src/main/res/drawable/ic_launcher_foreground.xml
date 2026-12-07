@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer emerald circle -->
+    <path
+        android:fillColor="#1DB954"
+        android:pathData="M54,26a28,28 0 1,0 0,56a28,28 0 1,0 0,-56z" />
+    <!-- Dynamic audio pulse equalizer bars -->
+    <path
+        android:fillColor="#121212"
+        android:pathData="M39,48h4a2,2 0 0,1 2,2v8a2,2 0 0,1 -2,2h-4a2,2 0 0,1 -2,-2v-8a2,2 0 0,1 2,-2z" />
+    <path
+        android:fillColor="#121212"
+        android:pathData="M47,41h4a2,2 0 0,1 2,2v22a2,2 0 0,1 -2,2h-4a2,2 0 0,1 -2,-2v-22a2,2 0 0,1 2,-2z" />
+    <path
+        android:fillColor="#121212"
+        android:pathData="M55,36h4a2,2 0 0,1 2,2v32a2,2 0 0,1 -2,2h-4a2,2 0 0,1 -2,-2v-32a2,2 0 0,1 2,-2z" />
+    <path
+        android:fillColor="#121212"
+        android:pathData="M63,44h4a2,2 0 0,1 2,2v16a2,2 0 0,1 -2,2h-4a2,2 0 0,1 -2,-2v-16a2,2 0 0,1 2,-2z" />
+</vector>

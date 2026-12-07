@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.pulse.music.data.remote.AudiusMapperTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-06T15:40:08.734Z" hostname="arch" time="0.048">
+  <properties/>
+  <testcase name="filters out stream-gated and non-streamable tracks" classname="com.pulse.music.data.remote.AudiusMapperTest" time="0.018"/>
+  <testcase name="maps playlist and artist dtos cleanly" classname="com.pulse.music.data.remote.AudiusMapperTest" time="0.003"/>
+  <testcase name="maps valid streamable track with canonical stream url and artwork fallback" classname="com.pulse.music.data.remote.AudiusMapperTest" time="0.015"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

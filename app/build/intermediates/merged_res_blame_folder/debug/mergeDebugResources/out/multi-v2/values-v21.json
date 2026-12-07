@@ -1,0 +1,20 @@
+{
+    "logs": [
+        {
+            "outputFile": "com.pulse.music.app-mergeDebugResources-55:/values-v21/values-v21.xml",
+            "map": [
+                {
+                    "source": "/home/kira07/.gradle/caches/9.9.3/transforms/0d7f56e7e303ee3ccf6cfb145026cd3f/transformed/media-1.7.0/res/values-v21/values-v21.xml",
+                    "from": {
+                        "startLines": "2,5,8,11",
+                        "startColumns": "4,4,4,4",
+                        "startOffsets": "55,223,386,554",
+                        "endLines": "4,7,10,13",
+                        "endColumns": "12,12,12,12",
+                        "endOffsets": "218,381,549,716"
+                    }
+                }
+            ]
+        }
+    ]
+}
