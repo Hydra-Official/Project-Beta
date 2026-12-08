@@ -6,6 +6,7 @@ import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
+import com.pulse.music.data.local.mediastore.LocalAudioThumbnailFetcher
 import dagger.hilt.android.HiltAndroidApp
 import okhttp3.OkHttpClient
 import javax.inject.Inject
@@ -20,6 +21,7 @@ class PulseApplication : Application(), SingletonImageLoader.Factory {
         ImageLoader.Builder(context)
             .crossfade(true)
             .components {
+                add(LocalAudioThumbnailFetcher.Factory(context))
                 add(OkHttpNetworkFetcherFactory(callFactory = { okHttpClient }))
             }
             .build()

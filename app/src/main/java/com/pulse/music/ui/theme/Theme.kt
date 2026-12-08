@@ -6,12 +6,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
 private val PulseDarkColorScheme = darkColorScheme(
-    primary = PulseGreen,
-    onPrimary = Color.Black,
+    primary = PulseAccent,
+    onPrimary = PulseAccentInk,
     primaryContainer = Color(0xFF144B27),
     onPrimaryContainer = PulseTextPrimary,
-    secondary = PulseGreenBright,
-    onSecondary = Color.Black,
+    secondary = PulseAccentSoft,
+    onSecondary = PulseAccentInk,
     background = PulseBackground,
     onBackground = PulseTextPrimary,
     surface = PulseSurface,

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="pulse_window_bg">#121212</color>
-    <string name="app_name">Pulse</string>
+    <string name="app_name">Beta</string>
     <style name="Theme.Pulse" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/pulse_window_bg</item>
         <item name="android:statusBarColor">@android:color/transparent</item>

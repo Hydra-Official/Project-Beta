@@ -2,25 +2,38 @@ package com.pulse.music.ui.player
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pulse.music.data.remote.ArtworkEnricher
 import com.pulse.music.data.repository.LibraryRepository
+import com.pulse.music.data.repository.LyricsRepository
+import com.pulse.music.domain.model.LyricsUiState
 import com.pulse.music.domain.model.PlaybackState
 import com.pulse.music.domain.model.Track
 import com.pulse.music.domain.model.UserPlaylist
 import com.pulse.music.playback.PlaybackController
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class PlayerViewModel @Inject constructor(
     private val playbackController: PlaybackController,
     private val libraryRepository: LibraryRepository,
+    private val lyricsRepository: LyricsRepository,
+    private val artworkEnricher: ArtworkEnricher,
 ) : ViewModel() {
 
     val playbackState: StateFlow<PlaybackState> = playbackController.playbackState
@@ -31,8 +44,43 @@ class PlayerViewModel @Inject constructor(
     val playlists: StateFlow<List<UserPlaylist>> = libraryRepository.observePlaylists()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    private val lyricsRefreshTick = MutableStateFlow(0)
+
+    val lyricsState: StateFlow<LyricsUiState> = combine(
+        playbackState.map { it.currentTrack }.distinctUntilChanged { old, new -> old?.id == new?.id },
+        lyricsRefreshTick,
+    ) { track, tick -> track to tick }
+        .flatMapLatest { (track, tick) ->
+            if (track == null) {
+                flow { emit(LyricsUiState.Idle) }
+            } else {
+                flow {
+                    emit(LyricsUiState.Loading)
+                    emit(lyricsRepository.getLyrics(track = track, forceRefresh = tick > 0))
+                }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LyricsUiState.Idle)
+
+    val enrichedArtworkUrl: StateFlow<String?> = playbackState
+        .map { it.currentTrack }
+        .distinctUntilChanged { old, new -> old?.id == new?.id }
+        .flatMapLatest { track ->
+            flow {
+                emit(null)
+                if (track != null) {
+                    emit(artworkEnricher.resolveFallbackArtwork(track))
+                }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
+
+    fun retryLyrics() {
+        lyricsRefreshTick.value += 1
+    }
 
     fun playTrack(track: Track, queue: List<Track> = listOf(track)) {
         val index = queue.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
@@ -53,12 +101,12 @@ class PlayerViewModel @Inject constructor(
 
     fun playNext(track: Track) {
         playbackController.playNext(track)
-        _messages.tryEmit("Playing next: ${track.title}")
+        if (track.isPlayable) _messages.tryEmit("Playing next: ${track.title}")
     }
 
     fun addToQueue(track: Track) {
         playbackController.addToQueue(track)
-        _messages.tryEmit("Added to queue: ${track.title}")
+        if (track.isPlayable) _messages.tryEmit("Added to queue: ${track.title}")
     }
 
     fun jumpToQueueIndex(index: Int) = playbackController.jumpToQueueIndex(index)

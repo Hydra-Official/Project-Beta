@@ -1,13 +1,15 @@
 package com.pulse.music.data.repository
 
-import com.pulse.music.data.local.mediastore.LocalAudioSource
-import com.pulse.music.data.remote.AudiusApiService
-import com.pulse.music.data.remote.AudiusMapper.toDomainOrNull
+import com.pulse.music.data.catalog.CatalogApi
+import com.pulse.music.data.catalog.CatalogArtist
+import com.pulse.music.data.catalog.CatalogCollection
+import com.pulse.music.data.catalog.CatalogTrack
+import com.pulse.music.data.catalog.OnlineCatalog
 import com.pulse.music.domain.model.Album
 import com.pulse.music.domain.model.Artist
 import com.pulse.music.domain.model.Track
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.CancellationException
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -25,191 +27,86 @@ data class SearchResults(
     val onlineError: String? = null,
 )
 
-data class CollectionDetails(
-    val album: Album,
-    val tracks: List<Track>,
-)
+data class CollectionDetails(val album: Album, val tracks: List<Track>)
 
-data class ArtistDetails(
-    val artist: Artist,
-    val topTracks: List<Track>,
-    val releases: List<Album>,
-)
+data class ArtistDetails(val artist: Artist, val topTracks: List<Track>, val releases: List<Album>)
 
 interface CatalogRepository {
     suspend fun getHomeFeed(genre: String? = null): Result<HomeFeed>
     suspend fun search(query: String): SearchResults
+    fun searchLocal(query: String): List<Track> = emptyList()
     suspend fun getCollectionDetails(collectionId: String): Result<CollectionDetails>
     suspend fun getArtistDetails(artistId: String): Result<ArtistDetails>
 }
 
 @Singleton
 class DefaultCatalogRepository @Inject constructor(
-    private val api: AudiusApiService,
-    private val localAudioSource: LocalAudioSource,
+    private val online: OnlineCatalog,
+    private val libraryRepository: LibraryRepository,
 ) : CatalogRepository {
 
-    override suspend fun getHomeFeed(genre: String?): Result<HomeFeed> = runCatching {
-        coroutineScope {
-            val tracksDeferred = async {
-                api.getTrendingTracks(genre = genre?.takeIf { it.isNotBlank() && it != "All" }, limit = 25)
-                    .data
-                    .mapNotNull { it.toDomainOrNull() }
-            }
-            val albumsDeferred = async {
-                runCatching {
-                    api.getTrendingPlaylists(type = "album", limit = 15)
-                        .data
-                        .mapNotNull { it.toDomainOrNull() }
-                }.getOrDefault(emptyList())
-            }
-            val playlistsDeferred = async {
-                runCatching {
-                    api.getTrendingPlaylists(type = "playlist", limit = 15)
-                        .data
-                        .mapNotNull { it.toDomainOrNull() }
-                }.getOrDefault(emptyList())
-            }
+    override suspend fun getHomeFeed(genre: String?): Result<HomeFeed> = catalogRequest {
+        val page = api().home(genre)
+        HomeFeed(
+            trendingTracks = page.tracks.mapNotNull(CatalogTrack::toTrack),
+            trendingAlbums = page.albums.map(CatalogCollection::toAlbum),
+            featuredPlaylists = page.playlists.map(CatalogCollection::toAlbum),
+        )
+    }
 
-            HomeFeed(
-                trendingTracks = tracksDeferred.await(),
-                trendingAlbums = albumsDeferred.await(),
-                featuredPlaylists = playlistsDeferred.await(),
-            )
+    override fun searchLocal(query: String): List<Track> {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return emptyList()
+        return libraryRepository.localTracks.value.filter { track ->
+            track.title.contains(trimmed, ignoreCase = true) ||
+                track.artistName.contains(trimmed, ignoreCase = true) ||
+                track.albumTitle?.contains(trimmed, ignoreCase = true) == true
         }
     }
 
     override suspend fun search(query: String): SearchResults {
-        val trimmed = query.trim()
-        if (trimmed.isEmpty()) return SearchResults()
-
-        return coroutineScope {
-            val localDeferred = async {
-                localAudioSource.scanTracks().filter { track ->
-                    track.title.contains(trimmed, ignoreCase = true) ||
-                        track.artistName.contains(trimmed, ignoreCase = true) ||
-                        (track.albumTitle?.contains(trimmed, ignoreCase = true) == true)
-                }
-            }
-            val tracksDeferred = async {
-                runCatching {
-                    api.searchTracks(query = trimmed, limit = 25)
-                        .data
-                        .mapNotNull { it.toDomainOrNull() }
-                }
-            }
-            val usersDeferred = async {
-                runCatching {
-                    api.searchUsers(query = trimmed, limit = 15)
-                        .data
-                        .mapNotNull { it.toDomainOrNull() }
-                }
-            }
-            val playlistsDeferred = async {
-                runCatching {
-                    api.searchPlaylists(query = trimmed, limit = 15)
-                        .data
-                        .mapNotNull { it.toDomainOrNull() }
-                }
-            }
-
-            val tracksResult = tracksDeferred.await()
-            val usersResult = usersDeferred.await()
-            val playlistsResult = playlistsDeferred.await()
-            val firstError = tracksResult.exceptionOrNull()
-                ?: usersResult.exceptionOrNull()
-                ?: playlistsResult.exceptionOrNull()
-
+        val normalized = query.trim().replace(WHITESPACE, " ").take(160)
+        if (normalized.isBlank()) return SearchResults()
+        val local = searchLocal(normalized)
+        if (normalized.length < 2) return SearchResults(localTracks = local)
+        return catalogRequest {
+            val page = api().search(normalized)
             SearchResults(
-                tracks = tracksResult.getOrDefault(emptyList()),
-                artists = usersResult.getOrDefault(emptyList()),
-                albums = playlistsResult.getOrDefault(emptyList()),
-                localTracks = localDeferred.await(),
-                onlineError = if (
-                    tracksResult.isFailure && usersResult.isFailure && playlistsResult.isFailure
-                ) {
-                    firstError?.localizedMessage ?: "Unable to reach Audius catalog"
-                } else {
-                    null
-                },
+                tracks = page.tracks.mapNotNull(CatalogTrack::toTrack),
+                artists = page.artists.map(CatalogArtist::toArtist),
+                albums = page.collections.map(CatalogCollection::toAlbum),
+                localTracks = local,
             )
-        }
+        }.getOrElse { SearchResults(localTracks = local, onlineError = ONLINE_UNAVAILABLE) }
     }
 
-    override suspend fun getCollectionDetails(collectionId: String): Result<CollectionDetails> =
-        runCatching {
-            coroutineScope {
-                val metaDeferred = async {
-                    api.getPlaylist(collectionId).data.firstOrNull()?.toDomainOrNull()
-                }
-                val tracksDeferred = async {
-                    api.getPlaylistTracks(collectionId).data
-                }
-
-                val meta = metaDeferred.await()
-                val rawTracks = tracksDeferred.await()
-                val resolvedTitle = meta?.title ?: "Collection"
-                val tracks = rawTracks.mapNotNull { dto ->
-                    dto.toDomainOrNull(albumTitle = resolvedTitle, albumId = collectionId)?.let { track ->
-                        if (track.artworkUrl.isNullOrBlank()) {
-                            track.copy(artworkUrl = meta?.artworkUrl)
-                        } else {
-                            track
-                        }
-                    }
-                }
-                val album = meta ?: Album(
-                    id = collectionId,
-                    title = resolvedTitle,
-                    artistName = tracks.firstOrNull()?.artistName ?: "Audius Creator",
-                    artistId = tracks.firstOrNull()?.artistId,
-                    artworkUrl = tracks.firstOrNull()?.artworkUrl,
-                    trackCount = tracks.size,
-                    isAlbum = false,
-                )
-                CollectionDetails(
-                    album = album.copy(trackCount = tracks.size),
-                    tracks = tracks,
-                )
-            }
-        }
-
-    override suspend fun getArtistDetails(artistId: String): Result<ArtistDetails> = runCatching {
-        coroutineScope {
-            val userDeferred = async {
-                api.getUser(artistId).data.toDomainOrNull()
-                    ?: error("Artist not found")
-            }
-            val tracksDeferred = async {
-                runCatching {
-                    api.getUserTracks(artistId, limit = 30)
-                        .data
-                        .mapNotNull { it.toDomainOrNull() }
-                }.getOrDefault(emptyList())
-            }
-            val albumsDeferred = async {
-                runCatching {
-                    api.getUserAlbums(artistId, limit = 15)
-                        .data
-                        .mapNotNull { it.toDomainOrNull() }
-                }.getOrDefault(emptyList())
-            }
-            val playlistsDeferred = async {
-                runCatching {
-                    api.getUserPlaylists(artistId, limit = 15)
-                        .data
-                        .mapNotNull { it.toDomainOrNull() }
-                }.getOrDefault(emptyList())
-            }
-
-            val artist = userDeferred.await()
-            val releases = (albumsDeferred.await() + playlistsDeferred.await())
-                .distinctBy { it.id }
-            ArtistDetails(
-                artist = artist,
-                topTracks = tracksDeferred.await(),
-                releases = releases,
-            )
-        }
+    override suspend fun getCollectionDetails(collectionId: String): Result<CollectionDetails> = catalogRequest {
+        val details = api().collection(collectionId)
+        val tracks = details.tracks.mapNotNull(CatalogTrack::toTrack)
+        CollectionDetails(details.collection.toAlbum().copy(trackCount = tracks.size), tracks)
     }
+
+    override suspend fun getArtistDetails(artistId: String): Result<ArtistDetails> = catalogRequest {
+        val details = api().artist(artistId)
+        ArtistDetails(
+            artist = details.artist.toArtist(),
+            topTracks = details.tracks.mapNotNull(CatalogTrack::toTrack),
+            releases = details.collections.map(CatalogCollection::toAlbum),
+        )
+    }
+
+    private fun api(): CatalogApi = online.api ?: throw IOException(ONLINE_UNAVAILABLE)
+
+    private companion object {
+        private const val ONLINE_UNAVAILABLE = "The online catalog is unavailable"
+        private val WHITESPACE = Regex("\\s+")
+    }
+}
+
+private inline fun <T> catalogRequest(block: () -> T): Result<T> = try {
+    Result.success(block())
+} catch (canceled: CancellationException) {
+    throw canceled
+} catch (_: Exception) {
+    Result.failure(IOException("The online catalog is unavailable"))
 }

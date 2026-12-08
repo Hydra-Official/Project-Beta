@@ -1,20 +1,20 @@
-#Sun Dec 06 21:10:11 IST 2026
-base.0=/home/kira07/main/Projects/music/app/build/intermediates/dex/debug/mergeExtDexDebug/classes.dex
-base.1=/home/kira07/main/Projects/music/app/build/intermediates/dex/debug/mergeProjectDexDebug/0/classes.dex
-base.10=/home/kira07/main/Projects/music/app/build/intermediates/dex/debug/mergeProjectDexDebug/5/classes.dex
-base.11=/home/kira07/main/Projects/music/app/build/intermediates/dex/debug/mergeProjectDexDebug/7/classes.dex
-base.12=/home/kira07/main/Projects/music/app/build/intermediates/global_synthetics_dex/debug/generateDebugGlobalSynthetics/classes.dex
-base.13=/home/kira07/main/Projects/music/app/build/intermediates/dex/debug/mergeExtDexDebug/classes2.dex
-base.14=/home/kira07/main/Projects/music/app/build/intermediates/dex/debug/mergeExtDexDebug/classes3.dex
-base.15=/home/kira07/main/Projects/music/app/build/intermediates/dex/debug/mergeExtDexDebug/classes4.dex
-base.2=/home/kira07/main/Projects/music/app/build/intermediates/dex/debug/mergeProjectDexDebug/1/classes.dex
-base.3=/home/kira07/main/Projects/music/app/build/intermediates/dex/debug/mergeProjectDexDebug/10/classes.dex
-base.4=/home/kira07/main/Projects/music/app/build/intermediates/dex/debug/mergeProjectDexDebug/11/classes.dex
-base.5=/home/kira07/main/Projects/music/app/build/intermediates/dex/debug/mergeProjectDexDebug/12/classes.dex
-base.6=/home/kira07/main/Projects/music/app/build/intermediates/dex/debug/mergeProjectDexDebug/14/classes.dex
-base.7=/home/kira07/main/Projects/music/app/build/intermediates/dex/debug/mergeProjectDexDebug/15/classes.dex
-base.8=/home/kira07/main/Projects/music/app/build/intermediates/dex/debug/mergeProjectDexDebug/2/classes.dex
-base.9=/home/kira07/main/Projects/music/app/build/intermediates/dex/debug/mergeProjectDexDebug/4/classes.dex
+#Tue Dec 08 00:54:31 IST 2026
+base.0=/home/kira07/main/Projects/Project-Beta/app/build/intermediates/dex/debug/mergeExtDexDebug/classes.dex
+base.1=/home/kira07/main/Projects/Project-Beta/app/build/intermediates/dex/debug/mergeProjectDexDebug/0/classes.dex
+base.10=/home/kira07/main/Projects/Project-Beta/app/build/intermediates/dex/debug/mergeProjectDexDebug/5/classes.dex
+base.11=/home/kira07/main/Projects/Project-Beta/app/build/intermediates/dex/debug/mergeProjectDexDebug/7/classes.dex
+base.12=/home/kira07/main/Projects/Project-Beta/app/build/intermediates/global_synthetics_dex/debug/generateDebugGlobalSynthetics/classes.dex
+base.13=/home/kira07/main/Projects/Project-Beta/app/build/intermediates/dex/debug/mergeExtDexDebug/classes2.dex
+base.14=/home/kira07/main/Projects/Project-Beta/app/build/intermediates/dex/debug/mergeExtDexDebug/classes3.dex
+base.15=/home/kira07/main/Projects/Project-Beta/app/build/intermediates/dex/debug/mergeExtDexDebug/classes4.dex
+base.2=/home/kira07/main/Projects/Project-Beta/app/build/intermediates/dex/debug/mergeProjectDexDebug/1/classes.dex
+base.3=/home/kira07/main/Projects/Project-Beta/app/build/intermediates/dex/debug/mergeProjectDexDebug/10/classes.dex
+base.4=/home/kira07/main/Projects/Project-Beta/app/build/intermediates/dex/debug/mergeProjectDexDebug/11/classes.dex
+base.5=/home/kira07/main/Projects/Project-Beta/app/build/intermediates/dex/debug/mergeProjectDexDebug/12/classes.dex
+base.6=/home/kira07/main/Projects/Project-Beta/app/build/intermediates/dex/debug/mergeProjectDexDebug/14/classes.dex
+base.7=/home/kira07/main/Projects/Project-Beta/app/build/intermediates/dex/debug/mergeProjectDexDebug/15/classes.dex
+base.8=/home/kira07/main/Projects/Project-Beta/app/build/intermediates/dex/debug/mergeProjectDexDebug/2/classes.dex
+base.9=/home/kira07/main/Projects/Project-Beta/app/build/intermediates/dex/debug/mergeProjectDexDebug/4/classes.dex
 path.0=classes.dex
 path.1=0/classes.dex
 path.10=5/classes.dex

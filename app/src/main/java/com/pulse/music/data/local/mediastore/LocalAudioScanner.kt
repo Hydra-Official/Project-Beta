@@ -80,7 +80,10 @@ class LocalAudioScanner @Inject constructor(
                         MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
                         mediaId,
                     )
-                    val artworkUri = if (albumId > 0L) {
+                    // On API 29+, Coil loads embedded thumbnails directly via ContentResolver.loadThumbnail.
+                    val artworkUri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        contentUri.toString()
+                    } else if (albumId > 0L) {
                         ContentUris.withAppendedId(ALBUM_ART_URI, albumId).toString()
                     } else {
                         null

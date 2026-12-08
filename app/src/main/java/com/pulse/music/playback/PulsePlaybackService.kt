@@ -2,20 +2,31 @@ package com.pulse.music.playback
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.datasource.cache.CacheDataSink
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.pulse.music.MainActivity
+import com.pulse.music.data.catalog.OnlineCatalog
+import com.pulse.music.domain.model.CATALOG_HOST
+import com.pulse.music.domain.model.CATALOG_SCHEME
 import dagger.hilt.android.AndroidEntryPoint
 import okhttp3.OkHttpClient
+import java.io.IOException
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -24,14 +35,47 @@ class PulsePlaybackService : MediaSessionService() {
     @Inject
     lateinit var okHttpClient: OkHttpClient
 
+    @Inject
+    @UnstableApi
+    lateinit var audioCache: SimpleCache
+
+    @Inject
+    lateinit var onlineCatalog: OnlineCatalog
+
     private var mediaSession: MediaSession? = null
 
     @OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
 
-        val httpFactory = OkHttpDataSource.Factory(okHttpClient)
-        val dataSourceFactory = DefaultDataSource.Factory(this, httpFactory)
+        val mediaClient = okHttpClient.newBuilder().readTimeout(40, TimeUnit.SECONDS).build()
+        val httpFactory = OkHttpDataSource.Factory(mediaClient)
+        val upstream = ResolvingDataSource.Factory(httpFactory) { spec ->
+            if (spec.uri.scheme == CATALOG_SCHEME && spec.uri.host == CATALOG_HOST) {
+                val id = spec.uri.pathSegments.singleOrNull() ?: throw IOException("Invalid track reference")
+                spec.withUri(Uri.parse(onlineCatalog.audioUrl(id)))
+            } else {
+                spec
+            }
+        }
+        val cachedFactory = CacheDataSource.Factory()
+            .setCache(audioCache)
+            .setUpstreamDataSourceFactory(upstream)
+            .setCacheWriteDataSinkFactory(CacheDataSink.Factory().setCache(audioCache))
+            .setFlags(CacheDataSource.FLAG_BLOCK_ON_CACHE or CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+
+        // Resolve the bridge only on a cache miss. Local URIs bypass the audio cache.
+        val dataSourceFactory = DefaultDataSource.Factory(this, cachedFactory)
+
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(
+                MIN_BUFFER_MS,
+                MAX_BUFFER_MS,
+                BUFFER_FOR_PLAYBACK_MS,
+                BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
+            )
+            .setPrioritizeTimeOverSizeThresholds(true)
+            .build()
 
         val audioAttributes = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
@@ -40,6 +84,7 @@ class PulsePlaybackService : MediaSessionService() {
 
         val player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
+            .setLoadControl(loadControl)
             .setAudioAttributes(audioAttributes, /* handleAudioFocus = */ true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
@@ -84,5 +129,10 @@ class PulsePlaybackService : MediaSessionService() {
 
     companion object {
         const val EXTRA_OPEN_NOW_PLAYING = "com.pulse.music.OPEN_NOW_PLAYING"
+
+        private const val MIN_BUFFER_MS = 15_000
+        private const val MAX_BUFFER_MS = 50_000
+        private const val BUFFER_FOR_PLAYBACK_MS = 1_000
+        private const val BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS = 2_000
     }
 }

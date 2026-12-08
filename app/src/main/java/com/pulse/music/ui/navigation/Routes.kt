@@ -12,7 +12,7 @@ data object SearchRoute
 data object LibraryRoute
 
 @Serializable
-data class AudiusCollectionRoute(
+data class CatalogCollectionRoute(
     val collectionId: String,
     val title: String = "",
     val isAlbum: Boolean = true,

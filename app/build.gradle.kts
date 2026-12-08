@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -5,6 +7,24 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt.android)
 }
+
+val localProps = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) {
+        file.inputStream().use { load(it) }
+    }
+}
+
+fun localOrEnvProperty(key: String, default: String = ""): String {
+    val value = localProps.getProperty(key)
+        ?: providers.gradleProperty(key).orNull
+        ?: System.getenv(key)
+        ?: default
+    return value.trim().replace("\\", "\\\\").replace("\"", "\\\"")
+}
+
+val catalogUrl = localOrEnvProperty("PULSE_CATALOG_URL")
+    .ifBlank { localOrEnvProperty("YOUTUBE_MUSIC_DISCOVERY_URL") }
 
 android {
     namespace = "com.pulse.music"
@@ -22,9 +42,16 @@ android {
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        buildConfigField("String", "PULSE_CATALOG_URL", "\"$catalogUrl\"")
     }
 
     buildTypes {
+        debug {
+            val debugCatalogUrl = catalogUrl.ifBlank { "http://127.0.0.1:8767/" }
+            buildConfigField("String", "PULSE_CATALOG_URL", "\"$debugCatalogUrl\"")
+        }
+
         release {
             isMinifyEnabled = false
             proguardFiles(
@@ -79,6 +106,7 @@ dependencies {
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.session)
     implementation(libs.androidx.media3.common)
+    implementation(libs.androidx.media3.database)
     implementation(libs.androidx.media3.datasource.okhttp)
 
     implementation(libs.androidx.room.runtime)

@@ -37,7 +37,8 @@ class PlaybackController @Inject constructor(
     private val libraryRepository: LibraryRepository,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val controllerDeferred = CompletableDeferred<MediaController>()
+    private var controllerDeferred = CompletableDeferred<MediaController>()
+    private var isConnecting = false
     private var mediaController: MediaController? = null
     private var progressTickerJob: Job? = null
     private var lastRecordedTrackId: String? = null
@@ -80,6 +81,9 @@ class PlaybackController @Inject constructor(
     }
 
     private fun connectController() {
+        if (mediaController != null || isConnecting) return
+        isConnecting = true
+        val currentDeferred = controllerDeferred
         val sessionToken = SessionToken(
             context,
             ComponentName(context, PulsePlaybackService::class.java),
@@ -89,13 +93,17 @@ class PlaybackController @Inject constructor(
             {
                 runCatching { future.get() }
                     .onSuccess { controller ->
+                        isConnecting = false
                         mediaController = controller
                         controller.addListener(playerListener)
                         syncStateFromPlayer(controller)
                         if (controller.isPlaying) startProgressTicker()
-                        controllerDeferred.complete(controller)
+                        currentDeferred.complete(controller)
                     }
                     .onFailure { throwable ->
+                        isConnecting = false
+                        currentDeferred.completeExceptionally(throwable)
+                        controllerDeferred = CompletableDeferred()
                         _playbackState.update {
                             it.copy(errorMessage = throwable.localizedMessage ?: "Playback service unavailable")
                         }
@@ -110,9 +118,11 @@ class PlaybackController @Inject constructor(
         if (existing != null) {
             block(existing)
         } else {
+            connectController()
+            val pending = controllerDeferred
             scope.launch {
-                val connected = controllerDeferred.await()
-                block(connected)
+                runCatching { pending.await() }
+                    .onSuccess(block)
             }
         }
     }
@@ -122,6 +132,10 @@ class PlaybackController @Inject constructor(
         queue: List<Track> = listOf(track),
         startIndex: Int = queue.indexOfFirst { it.id == track.id }.coerceAtLeast(0),
     ) {
+        if (!track.isPlayable) {
+            reportUnavailableTrack()
+            return
+        }
         val effectiveQueue = if (queue.isEmpty()) listOf(track) else queue
         val safeIndex = startIndex.coerceIn(0, effectiveQueue.lastIndex)
         playQueue(effectiveQueue, safeIndex, shuffle = false)
@@ -133,16 +147,26 @@ class PlaybackController @Inject constructor(
         shuffle: Boolean = false,
     ) {
         if (tracks.isEmpty()) return
-        val safeIndex = startIndex.coerceIn(0, tracks.lastIndex)
+        val playable = tracks.filter { it.isPlayable }
+        if (playable.isEmpty()) {
+            reportUnavailableTrack()
+            return
+        }
+        val originalIndex = startIndex.coerceIn(0, tracks.lastIndex)
+        val safeIndex = tracks.take(originalIndex).count { it.isPlayable }.coerceAtMost(playable.lastIndex)
         withController { controller ->
             _playbackState.update { it.copy(errorMessage = null) }
             controller.shuffleModeEnabled = shuffle
-            controller.setMediaItems(tracks.map { it.toMediaItem() }, safeIndex, 0L)
+            controller.setMediaItems(playable.map { it.toMediaItem() }, safeIndex, 0L)
             controller.prepare()
             controller.play()
-            recordTrackPlayed(tracks[safeIndex])
+            recordTrackPlayed(playable[safeIndex])
             syncStateFromPlayer(controller)
         }
+    }
+
+    private fun reportUnavailableTrack() {
+        _playbackState.update { it.copy(errorMessage = "This saved track is unavailable.") }
     }
 
     fun togglePlayPause() {
@@ -213,6 +237,10 @@ class PlaybackController @Inject constructor(
     }
 
     fun addToQueue(track: Track) {
+        if (!track.isPlayable) {
+            reportUnavailableTrack()
+            return
+        }
         withController { controller ->
             if (controller.mediaItemCount == 0) {
                 playTrack(track)
@@ -224,6 +252,10 @@ class PlaybackController @Inject constructor(
     }
 
     fun playNext(track: Track) {
+        if (!track.isPlayable) {
+            reportUnavailableTrack()
+            return
+        }
         withController { controller ->
             if (controller.mediaItemCount == 0) {
                 playTrack(track)

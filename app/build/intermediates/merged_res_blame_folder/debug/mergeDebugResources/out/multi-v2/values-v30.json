@@ -1,10 +1,10 @@
 {
     "logs": [
         {
-            "outputFile": "com.pulse.music.app-mergeDebugResources-55:/values-v30/values-v30.xml",
+            "outputFile": "com.pulse.music.app-mergeDebugResources-1:/values-v30/values-v30.xml",
             "map": [
                 {
-                    "source": "/home/kira07/.gradle/caches/9.9.3/transforms/ee3eb126077a4e75568cdf69f8238952/transformed/material3/res/values-v30/values-v30.xml",
+                    "source": "/home/kira07/.gradle/caches/9.9.3/transforms/0621a3775a7b7db35f35ae393f8f0329/transformed/material3/res/values-v30/values-v30.xml",
                     "from": {
                         "startLines": "2",
                         "startColumns": "4",

@@ -33,7 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.pulse.music.domain.model.PlaybackState
 import com.pulse.music.ui.components.ArtworkImage
-import com.pulse.music.ui.theme.PulseGreen
+import com.pulse.music.ui.theme.PulseAccent
 import com.pulse.music.ui.theme.PulseOutline
 import com.pulse.music.ui.theme.PulseSurface
 import com.pulse.music.ui.theme.PulseTextMuted
@@ -121,14 +121,14 @@ fun QueueBottomSheet(
                                         Icon(
                                             imageVector = Icons.Rounded.GraphicEq,
                                             contentDescription = "Now playing",
-                                            tint = PulseGreen,
+                                            tint = PulseAccent,
                                             modifier = Modifier.size(16.dp),
                                         )
                                     }
                                     Text(
                                         text = track.title,
                                         style = MaterialTheme.typography.bodyLarge,
-                                        color = if (isCurrent) PulseGreen else PulseTextPrimary,
+                                        color = if (isCurrent) PulseAccent else PulseTextPrimary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )

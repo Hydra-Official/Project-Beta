@@ -1,7 +1,6 @@
 package com.pulse.music.data.repository;
 
-import com.pulse.music.data.local.mediastore.LocalAudioSource;
-import com.pulse.music.data.remote.AudiusApiService;
+import com.pulse.music.data.catalog.OnlineCatalog;
 import dagger.internal.DaggerGenerated;
 import dagger.internal.Factory;
 import dagger.internal.Provider;
@@ -26,28 +25,28 @@ import javax.annotation.processing.Generated;
     "nullness:initialization.field.uninitialized"
 })
 public final class DefaultCatalogRepository_Factory implements Factory<DefaultCatalogRepository> {
-  private final Provider<AudiusApiService> apiProvider;
+  private final Provider<OnlineCatalog> onlineProvider;
 
-  private final Provider<LocalAudioSource> localAudioSourceProvider;
+  private final Provider<LibraryRepository> libraryRepositoryProvider;
 
-  private DefaultCatalogRepository_Factory(Provider<AudiusApiService> apiProvider,
-      Provider<LocalAudioSource> localAudioSourceProvider) {
-    this.apiProvider = apiProvider;
-    this.localAudioSourceProvider = localAudioSourceProvider;
+  private DefaultCatalogRepository_Factory(Provider<OnlineCatalog> onlineProvider,
+      Provider<LibraryRepository> libraryRepositoryProvider) {
+    this.onlineProvider = onlineProvider;
+    this.libraryRepositoryProvider = libraryRepositoryProvider;
   }
 
   @Override
   public DefaultCatalogRepository get() {
-    return newInstance(apiProvider.get(), localAudioSourceProvider.get());
+    return newInstance(onlineProvider.get(), libraryRepositoryProvider.get());
   }
 
-  public static DefaultCatalogRepository_Factory create(Provider<AudiusApiService> apiProvider,
-      Provider<LocalAudioSource> localAudioSourceProvider) {
-    return new DefaultCatalogRepository_Factory(apiProvider, localAudioSourceProvider);
+  public static DefaultCatalogRepository_Factory create(Provider<OnlineCatalog> onlineProvider,
+      Provider<LibraryRepository> libraryRepositoryProvider) {
+    return new DefaultCatalogRepository_Factory(onlineProvider, libraryRepositoryProvider);
   }
 
-  public static DefaultCatalogRepository newInstance(AudiusApiService api,
-      LocalAudioSource localAudioSource) {
-    return new DefaultCatalogRepository(api, localAudioSource);
+  public static DefaultCatalogRepository newInstance(OnlineCatalog online,
+      LibraryRepository libraryRepository) {
+    return new DefaultCatalogRepository(online, libraryRepository);
   }
 }

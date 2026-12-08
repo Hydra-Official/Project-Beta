@@ -1,1 +1,0 @@
--keep,allowobfuscation,allowshrinking class com.pulse.music.ui.detail.AudiusCollectionViewModel

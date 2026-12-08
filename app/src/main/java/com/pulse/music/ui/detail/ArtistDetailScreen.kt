@@ -1,6 +1,7 @@
 package com.pulse.music.ui.detail
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,14 +37,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.pulse.music.domain.model.Album
 import com.pulse.music.domain.model.PlaybackState
 import com.pulse.music.domain.model.Track
 import com.pulse.music.ui.components.ArtworkImage
+import com.pulse.music.ui.components.LocalBottomChromePadding
 import com.pulse.music.ui.components.TrackRow
 import com.pulse.music.ui.components.formatCount
 import com.pulse.music.ui.home.SquareMediaCard
@@ -68,19 +73,20 @@ fun ArtistDetailScreen(
 ) {
     val details = uiState.details
     val artist = details?.artist
+    val bottomPadding = LocalBottomChromePadding.current + 16.dp
 
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
             .background(PulseBackground),
-        contentPadding = PaddingValues(bottom = 24.dp),
+        contentPadding = PaddingValues(bottom = bottomPadding),
     ) {
-        // Artist Banner Header
+        // Spotify Full-Bleed Artist Banner
         item {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(280.dp),
+                    .height(290.dp),
             ) {
                 ArtworkImage(
                     url = artist?.coverUrl ?: artist?.avatarUrl,
@@ -96,7 +102,7 @@ fun ArtistDetailScreen(
                         .background(
                             Brush.verticalGradient(
                                 colors = listOf(
-                                    Color.Black.copy(alpha = 0.45f),
+                                    Color.Black.copy(alpha = 0.42f),
                                     Color.Transparent,
                                     PulseBackground.copy(alpha = 0.85f),
                                     PulseBackground,
@@ -105,24 +111,29 @@ fun ArtistDetailScreen(
                         ),
                 )
 
-                IconButton(
-                    onClick = onBack,
+                Box(
                     modifier = Modifier
                         .statusBarsPadding()
-                        .padding(8.dp)
+                        .padding(start = 12.dp, top = 10.dp)
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.45f))
+                        .clickable(onClick = onBack)
                         .align(Alignment.TopStart),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = "Back",
                         tint = Color.White,
+                        modifier = Modifier.size(22.dp),
                     )
                 }
 
                 Column(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
-                        .padding(horizontal = 18.dp, vertical = 12.dp),
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                 ) {
                     if (artist?.isVerified == true) {
                         Row(
@@ -132,12 +143,12 @@ fun ArtistDetailScreen(
                             Icon(
                                 imageVector = Icons.Rounded.Verified,
                                 contentDescription = "Verified Artist",
-                                tint = PulseGreen,
+                                tint = Color(0xFF3D91F4),
                                 modifier = Modifier.size(18.dp),
                             )
                             Text(
                                 text = "Verified Artist",
-                                style = MaterialTheme.typography.labelLarge,
+                                style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp),
                                 color = Color.White,
                             )
                         }
@@ -145,12 +156,22 @@ fun ArtistDetailScreen(
                     }
                     Text(
                         text = artist?.name ?: uiState.fallbackName.ifBlank { "Artist" },
-                        style = MaterialTheme.typography.headlineLarge,
+                        style = MaterialTheme.typography.headlineLarge.copy(
+                            fontSize = 34.sp,
+                            lineHeight = 38.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                        ),
                         color = PulseTextPrimary,
                     )
                     if (artist != null) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        val statsText = when {
+                            artist.followerCount > 0 -> "${formatCount(artist.followerCount.toLong())} followers • ${artist.trackCount} tracks"
+                            artist.trackCount > 0 -> "${artist.trackCount} tracks"
+                            else -> "Artist"
+                        }
                         Text(
-                            text = "${formatCount(artist.followerCount.toLong())} followers • ${artist.trackCount} tracks",
+                            text = statsText,
                             style = MaterialTheme.typography.bodyMedium,
                             color = PulseTextSecondary,
                         )
@@ -167,7 +188,7 @@ fun ArtistDetailScreen(
                         .padding(vertical = 48.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    CircularProgressIndicator(color = PulseGreen)
+                    CircularProgressIndicator(color = PulseGreen, strokeWidth = 3.dp)
                 }
             }
         } else if (uiState.errorMessage != null && details == null) {
@@ -186,23 +207,23 @@ fun ArtistDetailScreen(
                     )
                     Button(
                         onClick = onRetry,
+                        shape = CircleShape,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = PulseGreen,
+                            containerColor = Color.White,
                             contentColor = Color.Black,
                         ),
                     ) {
-                        Text("Retry")
+                        Text("Try again", fontWeight = FontWeight.Bold)
                     }
                 }
             }
         } else if (details != null) {
-            // Play / Shuffle Bar
             if (details.topTracks.isNotEmpty()) {
                 item {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 18.dp, vertical = 10.dp),
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
@@ -212,7 +233,9 @@ fun ArtistDetailScreen(
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = PulseTextSecondary,
                                 maxLines = 2,
-                                modifier = Modifier.weight(1f).padding(end = 12.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 12.dp),
                             )
                         } else {
                             Spacer(modifier = Modifier.weight(1f))
@@ -221,16 +244,16 @@ fun ArtistDetailScreen(
                             Icon(
                                 imageVector = Icons.Rounded.Shuffle,
                                 contentDescription = "Shuffle artist",
-                                tint = PulseTextSecondary,
-                                modifier = Modifier.size(28.dp),
+                                tint = if (playbackState.shuffleEnabled) PulseGreen else PulseTextSecondary,
+                                modifier = Modifier.size(26.dp),
                             )
                         }
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
                         Surface(
                             onClick = { onPlayAll(details.topTracks, false) },
                             shape = CircleShape,
                             color = PulseGreen,
-                            modifier = Modifier.size(54.dp),
+                            modifier = Modifier.size(52.dp),
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
@@ -247,9 +270,9 @@ fun ArtistDetailScreen(
                 item {
                     Text(
                         text = "Popular",
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp),
                         color = PulseTextPrimary,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                     )
                 }
 
@@ -257,16 +280,27 @@ fun ArtistDetailScreen(
                     items = details.topTracks,
                     key = { index, track -> "artist_track_${track.id}_$index" },
                 ) { index, track ->
-                    TrackRow(
-                        track = track,
-                        isCurrentTrack = playbackState.currentTrack?.id == track.id,
-                        isPlaying = playbackState.isPlaying,
-                        isLiked = track.id in likedTrackIds,
-                        indexNumber = index + 1,
-                        onClick = { onPlayTrack(track, details.topTracks) },
-                        onToggleLike = { onToggleLike(track) },
-                        onMoreClick = { onMoreTrack(track) },
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "${index + 1}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = PulseTextSecondary,
+                            modifier = Modifier.padding(start = 16.dp).width(20.dp),
+                        )
+                        TrackRow(
+                            track = track,
+                            isCurrentTrack = playbackState.currentTrack?.id == track.id,
+                            isPlaying = playbackState.isPlaying,
+                            isLiked = track.id in likedTrackIds,
+                            onClick = { onPlayTrack(track, details.topTracks) },
+                            onToggleLike = { onToggleLike(track) },
+                            onMoreClick = { onMoreTrack(track) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
 
@@ -274,14 +308,14 @@ fun ArtistDetailScreen(
                 item {
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        text = "Albums & playlists",
-                        style = MaterialTheme.typography.titleLarge,
+                        text = "Popular releases",
+                        style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp),
                         color = PulseTextPrimary,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                     )
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         items(details.releases, key = { "rel_${it.id}" }) { release ->
                             SquareMediaCard(

@@ -36,7 +36,15 @@ fun ArtworkImage(
     shape: Shape = RoundedCornerShape(8.dp),
     fallbackIcon: ImageVector = Icons.Rounded.MusicNote,
     iconSize: Dp = 28.dp,
+    fallbackUrl: String? = null,
 ) {
+    val primaryUrl = url?.takeIf { it.isNotBlank() } ?: fallbackUrl?.takeIf { it.isNotBlank() }
+    val secondaryUrl = if (!url.isNullOrBlank() && !fallbackUrl.isNullOrBlank() && fallbackUrl != url) {
+        fallbackUrl
+    } else {
+        null
+    }
+
     Box(
         modifier = modifier
             .clip(shape)
@@ -47,7 +55,7 @@ fun ArtworkImage(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        if (url.isNullOrBlank()) {
+        if (primaryUrl == null) {
             Icon(
                 imageVector = fallbackIcon,
                 contentDescription = contentDescription,
@@ -56,7 +64,7 @@ fun ArtworkImage(
             )
         } else {
             SubcomposeAsyncImage(
-                model = url,
+                model = primaryUrl,
                 contentDescription = contentDescription,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
@@ -74,16 +82,38 @@ fun ArtworkImage(
                     }
                 },
                 error = {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = fallbackIcon,
+                    if (secondaryUrl != null) {
+                        SubcomposeAsyncImage(
+                            model = secondaryUrl,
                             contentDescription = contentDescription,
-                            tint = PulseTextMuted,
-                            modifier = Modifier.size(iconSize),
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                            error = {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = fallbackIcon,
+                                        contentDescription = contentDescription,
+                                        tint = PulseTextMuted,
+                                        modifier = Modifier.size(iconSize),
+                                    )
+                                }
+                            },
                         )
+                    } else {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = fallbackIcon,
+                                contentDescription = contentDescription,
+                                tint = PulseTextMuted,
+                                modifier = Modifier.size(iconSize),
+                            )
+                        }
                     }
                 },
             )

@@ -12,239 +12,240 @@
 9-->INJECTED
 10
 11    <uses-permission android:name="android.permission.INTERNET" />
-11-->/home/kira07/main/Projects/music/app/src/main/AndroidManifest.xml:4:5-67
-11-->/home/kira07/main/Projects/music/app/src/main/AndroidManifest.xml:4:22-64
+11-->/home/kira07/main/Projects/Project-Beta/app/src/main/AndroidManifest.xml:4:5-67
+11-->/home/kira07/main/Projects/Project-Beta/app/src/main/AndroidManifest.xml:4:22-64
 12    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-12-->/home/kira07/main/Projects/music/app/src/main/AndroidManifest.xml:5:5-79
-12-->/home/kira07/main/Projects/music/app/src/main/AndroidManifest.xml:5:22-76
+12-->/home/kira07/main/Projects/Project-Beta/app/src/main/AndroidManifest.xml:5:5-79
+12-->/home/kira07/main/Projects/Project-Beta/app/src/main/AndroidManifest.xml:5:22-76
 13    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-13-->/home/kira07/main/Projects/music/app/src/main/AndroidManifest.xml:6:5-77
-13-->/home/kira07/main/Projects/music/app/src/main/AndroidManifest.xml:6:22-74
+13-->/home/kira07/main/Projects/Project-Beta/app/src/main/AndroidManifest.xml:6:5-77
+13-->/home/kira07/main/Projects/Project-Beta/app/src/main/AndroidManifest.xml:6:22-74
 14    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
-14-->/home/kira07/main/Projects/music/app/src/main/AndroidManifest.xml:7:5-92
-14-->/home/kira07/main/Projects/music/app/src/main/AndroidManifest.xml:7:22-89
+14-->/home/kira07/main/Projects/Project-Beta/app/src/main/AndroidManifest.xml:7:5-92
+14-->/home/kira07/main/Projects/Project-Beta/app/src/main/AndroidManifest.xml:7:22-89
 15    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-15-->/home/kira07/main/Projects/music/app/src/main/AndroidManifest.xml:8:5-77
-15-->/home/kira07/main/Projects/music/app/src/main/AndroidManifest.xml:8:22-74
+15-->/home/kira07/main/Projects/Project-Beta/app/src/main/AndroidManifest.xml:8:5-77
+15-->/home/kira07/main/Projects/Project-Beta/app/src/main/AndroidManifest.xml:8:22-74
 16    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
-16-->/home/kira07/main/Projects/music/app/src/main/AndroidManifest.xml:9:5-75
-16-->/home/kira07/main/Projects/music/app/src/main/AndroidManifest.xml:9:22-72
+16-->/home/kira07/main/Projects/Project-Beta/app/src/main/AndroidManifest.xml:9:5-75
+16-->/home/kira07/main/Projects/Project-Beta/app/src/main/AndroidManifest.xml:9:22-72
 17    <uses-permission
-17-->/home/kira07/main/Projects/music/app/src/main/AndroidManifest.xml:10:5-12:38
+17-->/home/kira07/main/Projects/Project-Beta/app/src/main/AndroidManifest.xml:10:5-12:38
 18        android:name="android.permission.READ_EXTERNAL_STORAGE"
-18-->/home/kira07/main/Projects/music/app/src/main/AndroidManifest.xml:11:9-64
+18-->/home/kira07/main/Projects/Project-Beta/app/src/main/AndroidManifest.xml:11:9-64
 19        android:maxSdkVersion="32" />
-19-->/home/kira07/main/Projects/music/app/src/main/AndroidManifest.xml:12:9-35
+19-->/home/kira07/main/Projects/Project-Beta/app/src/main/AndroidManifest.xml:12:9-35
 20    <uses-permission android:name="android.permission.WAKE_LOCK" />
-20-->[androidx.media3:media3-exoplayer:1.11.1] /home/kira07/.gradle/caches/9.9.3/transforms/7f8fc2c65a06d57e7a6a03285f26e9a4/transformed/media3-exoplayer-1.11.1/AndroidManifest.xml:23:5-68
-20-->[androidx.media3:media3-exoplayer:1.11.1] /home/kira07/.gradle/caches/9.9.3/transforms/7f8fc2c65a06d57e7a6a03285f26e9a4/transformed/media3-exoplayer-1.11.1/AndroidManifest.xml:23:22-65
+20-->[androidx.media3:media3-exoplayer:1.11.1] /home/kira07/.gradle/caches/9.9.3/transforms/13a0a9e46518b37503d1621b2469f742/transformed/media3-exoplayer-1.11.1/AndroidManifest.xml:23:5-68
+20-->[androidx.media3:media3-exoplayer:1.11.1] /home/kira07/.gradle/caches/9.9.3/transforms/13a0a9e46518b37503d1621b2469f742/transformed/media3-exoplayer-1.11.1/AndroidManifest.xml:23:22-65
 21
 22    <permission
-22-->[androidx.core:core:1.19.1] /home/kira07/.gradle/caches/9.9.3/transforms/87ad93b2e887e0506499ba95ed34aa4d/transformed/core-1.19.1/AndroidManifest.xml:22:5-24:47
+22-->[androidx.core:core:1.19.1] /home/kira07/.gradle/caches/9.9.3/transforms/faa117c4687afe25a2d788652399b2ea/transformed/core-1.19.1/AndroidManifest.xml:22:5-24:47
 23        android:name="com.pulse.music.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
-23-->[androidx.core:core:1.19.1] /home/kira07/.gradle/caches/9.9.3/transforms/87ad93b2e887e0506499ba95ed34aa4d/transformed/core-1.19.1/AndroidManifest.xml:23:9-81
+23-->[androidx.core:core:1.19.1] /home/kira07/.gradle/caches/9.9.3/transforms/faa117c4687afe25a2d788652399b2ea/transformed/core-1.19.1/AndroidManifest.xml:23:9-81
 24        android:protectionLevel="signature" />
-24-->[androidx.core:core:1.19.1] /home/kira07/.gradle/caches/9.9.3/transforms/87ad93b2e887e0506499ba95ed34aa4d/transformed/core-1.19.1/AndroidManifest.xml:24:9-44
+24-->[androidx.core:core:1.19.1] /home/kira07/.gradle/caches/9.9.3/transforms/faa117c4687afe25a2d788652399b2ea/transformed/core-1.19.1/AndroidManifest.xml:24:9-44
 25
 26    <uses-permission android:name="com.pulse.music.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" />
-26-->[androidx.core:core:1.19.1] /home/kira07/.gradle/caches/9.9.3/transforms/87ad93b2e887e0506499ba95ed34aa4d/transformed/core-1.19.1/AndroidManifest.xml:26:5-97
-26-->[androidx.core:core:1.19.1] /home/kira07/.gradle/caches/9.9.3/transforms/87ad93b2e887e0506499ba95ed34aa4d/transformed/core-1.19.1/AndroidManifest.xml:26:22-94
+26-->[androidx.core:core:1.19.1] /home/kira07/.gradle/caches/9.9.3/transforms/faa117c4687afe25a2d788652399b2ea/transformed/core-1.19.1/AndroidManifest.xml:26:5-97
+26-->[androidx.core:core:1.19.1] /home/kira07/.gradle/caches/9.9.3/transforms/faa117c4687afe25a2d788652399b2ea/transformed/core-1.19.1/AndroidManifest.xml:26:22-94
 27
 28    <application
-28-->/home/kira07/main/Projects/music/app/src/main/AndroidManifest.xml:14:5-44:19
+28-->/home/kira07/main/Projects/Project-Beta/app/src/main/AndroidManifest.xml:14:5-44:19
 29        android:name="com.pulse.music.PulseApplication"
-29-->/home/kira07/main/Projects/music/app/src/main/AndroidManifest.xml:15:9-41
+29-->/home/kira07/main/Projects/Project-Beta/app/src/main/AndroidManifest.xml:15:9-41
 30        android:allowBackup="true"
-30-->/home/kira07/main/Projects/music/app/src/main/AndroidManifest.xml:16:9-35
+30-->/home/kira07/main/Projects/Project-Beta/app/src/main/AndroidManifest.xml:16:9-35
 31        android:appComponentFactory="androidx.core.app.CoreComponentFactory"
-31-->[androidx.core:core:1.19.1] /home/kira07/.gradle/caches/9.9.3/transforms/87ad93b2e887e0506499ba95ed34aa4d/transformed/core-1.19.1/AndroidManifest.xml:28:18-86
+31-->[androidx.core:core:1.19.1] /home/kira07/.gradle/caches/9.9.3/transforms/faa117c4687afe25a2d788652399b2ea/transformed/core-1.19.1/AndroidManifest.xml:28:18-86
 32        android:debuggable="true"
 33        android:extractNativeLibs="false"
 33-->INJECTED
 34        android:icon="@mipmap/ic_launcher"
-34-->/home/kira07/main/Projects/music/app/src/main/AndroidManifest.xml:17:9-43
+34-->/home/kira07/main/Projects/Project-Beta/app/src/main/AndroidManifest.xml:17:9-43
 35        android:label="@string/app_name"
-35-->/home/kira07/main/Projects/music/app/src/main/AndroidManifest.xml:18:9-41
-36        android:roundIcon="@mipmap/ic_launcher_round"
-36-->/home/kira07/main/Projects/music/app/src/main/AndroidManifest.xml:19:9-54
-37        android:supportsRtl="true"
-37-->/home/kira07/main/Projects/music/app/src/main/AndroidManifest.xml:20:9-35
-38        android:theme="@style/Theme.Pulse"
-38-->/home/kira07/main/Projects/music/app/src/main/AndroidManifest.xml:21:9-43
-39        android:usesCleartextTraffic="false" >
-39-->/home/kira07/main/Projects/music/app/src/main/AndroidManifest.xml:22:9-45
-40        <activity
-40-->/home/kira07/main/Projects/music/app/src/main/AndroidManifest.xml:24:9-34:20
-41            android:name="com.pulse.music.MainActivity"
-41-->/home/kira07/main/Projects/music/app/src/main/AndroidManifest.xml:25:13-41
-42            android:exported="true"
-42-->/home/kira07/main/Projects/music/app/src/main/AndroidManifest.xml:26:13-36
-43            android:launchMode="singleTop"
-43-->/home/kira07/main/Projects/music/app/src/main/AndroidManifest.xml:27:13-43
-44            android:theme="@style/Theme.Pulse"
-44-->/home/kira07/main/Projects/music/app/src/main/AndroidManifest.xml:28:13-47
-45            android:windowSoftInputMode="adjustResize" >
-45-->/home/kira07/main/Projects/music/app/src/main/AndroidManifest.xml:29:13-55
-46            <intent-filter>
-46-->/home/kira07/main/Projects/music/app/src/main/AndroidManifest.xml:30:13-33:29
-47                <action android:name="android.intent.action.MAIN" />
-47-->/home/kira07/main/Projects/music/app/src/main/AndroidManifest.xml:31:17-69
-47-->/home/kira07/main/Projects/music/app/src/main/AndroidManifest.xml:31:25-66
-48
-49                <category android:name="android.intent.category.LAUNCHER" />
-49-->/home/kira07/main/Projects/music/app/src/main/AndroidManifest.xml:32:17-77
-49-->/home/kira07/main/Projects/music/app/src/main/AndroidManifest.xml:32:27-74
-50            </intent-filter>
-51        </activity>
-52
-53        <service
-53-->/home/kira07/main/Projects/music/app/src/main/AndroidManifest.xml:36:9-43:19
-54            android:name="com.pulse.music.playback.PulsePlaybackService"
-54-->/home/kira07/main/Projects/music/app/src/main/AndroidManifest.xml:37:13-58
-55            android:exported="true"
-55-->/home/kira07/main/Projects/music/app/src/main/AndroidManifest.xml:38:13-36
-56            android:foregroundServiceType="mediaPlayback" >
-56-->/home/kira07/main/Projects/music/app/src/main/AndroidManifest.xml:39:13-58
-57            <intent-filter>
-57-->/home/kira07/main/Projects/music/app/src/main/AndroidManifest.xml:40:13-42:29
-58                <action android:name="androidx.media3.session.MediaSessionService" />
-58-->/home/kira07/main/Projects/music/app/src/main/AndroidManifest.xml:41:17-86
-58-->/home/kira07/main/Projects/music/app/src/main/AndroidManifest.xml:41:25-83
-59            </intent-filter>
-60        </service>
-61        <!-- TODO: b/510644544 - Remove this workaround once minSdk is 38 -->
+35-->/home/kira07/main/Projects/Project-Beta/app/src/main/AndroidManifest.xml:18:9-41
+36        android:networkSecurityConfig="@xml/debug_network_security_config"
+36-->/home/kira07/main/Projects/Project-Beta/app/src/debug/AndroidManifest.xml:3:18-84
+37        android:roundIcon="@mipmap/ic_launcher_round"
+37-->/home/kira07/main/Projects/Project-Beta/app/src/main/AndroidManifest.xml:19:9-54
+38        android:supportsRtl="true"
+38-->/home/kira07/main/Projects/Project-Beta/app/src/main/AndroidManifest.xml:20:9-35
+39        android:theme="@style/Theme.Pulse"
+39-->/home/kira07/main/Projects/Project-Beta/app/src/main/AndroidManifest.xml:21:9-43
+40        android:usesCleartextTraffic="false" >
+40-->/home/kira07/main/Projects/Project-Beta/app/src/main/AndroidManifest.xml:22:9-45
+41        <activity
+41-->/home/kira07/main/Projects/Project-Beta/app/src/main/AndroidManifest.xml:24:9-34:20
+42            android:name="com.pulse.music.MainActivity"
+42-->/home/kira07/main/Projects/Project-Beta/app/src/main/AndroidManifest.xml:25:13-41
+43            android:exported="true"
+43-->/home/kira07/main/Projects/Project-Beta/app/src/main/AndroidManifest.xml:26:13-36
+44            android:launchMode="singleTop"
+44-->/home/kira07/main/Projects/Project-Beta/app/src/main/AndroidManifest.xml:27:13-43
+45            android:theme="@style/Theme.Pulse"
+45-->/home/kira07/main/Projects/Project-Beta/app/src/main/AndroidManifest.xml:28:13-47
+46            android:windowSoftInputMode="adjustResize" >
+46-->/home/kira07/main/Projects/Project-Beta/app/src/main/AndroidManifest.xml:29:13-55
+47            <intent-filter>
+47-->/home/kira07/main/Projects/Project-Beta/app/src/main/AndroidManifest.xml:30:13-33:29
+48                <action android:name="android.intent.action.MAIN" />
+48-->/home/kira07/main/Projects/Project-Beta/app/src/main/AndroidManifest.xml:31:17-69
+48-->/home/kira07/main/Projects/Project-Beta/app/src/main/AndroidManifest.xml:31:25-66
+49
+50                <category android:name="android.intent.category.LAUNCHER" />
+50-->/home/kira07/main/Projects/Project-Beta/app/src/main/AndroidManifest.xml:32:17-77
+50-->/home/kira07/main/Projects/Project-Beta/app/src/main/AndroidManifest.xml:32:27-74
+51            </intent-filter>
+52        </activity>
+53
+54        <service
+54-->/home/kira07/main/Projects/Project-Beta/app/src/main/AndroidManifest.xml:36:9-43:19
+55            android:name="com.pulse.music.playback.PulsePlaybackService"
+55-->/home/kira07/main/Projects/Project-Beta/app/src/main/AndroidManifest.xml:37:13-58
+56            android:exported="true"
+56-->/home/kira07/main/Projects/Project-Beta/app/src/main/AndroidManifest.xml:38:13-36
+57            android:foregroundServiceType="mediaPlayback" >
+57-->/home/kira07/main/Projects/Project-Beta/app/src/main/AndroidManifest.xml:39:13-58
+58            <intent-filter>
+58-->/home/kira07/main/Projects/Project-Beta/app/src/main/AndroidManifest.xml:40:13-42:29
+59                <action android:name="androidx.media3.session.MediaSessionService" />
+59-->/home/kira07/main/Projects/Project-Beta/app/src/main/AndroidManifest.xml:41:17-86
+59-->/home/kira07/main/Projects/Project-Beta/app/src/main/AndroidManifest.xml:41:25-83
+60            </intent-filter>
+61        </service> <!-- TODO: b/510644544 - Remove this workaround once minSdk is 38 -->
 62        <activity
-62-->[androidx.media3:media3-session:1.11.1] /home/kira07/.gradle/caches/9.9.3/transforms/e33a9a61d81045ad9fb0556f310f0ffd/transformed/media3-session-1.11.1/AndroidManifest.xml:25:9-43:20
+62-->[androidx.media3:media3-session:1.11.1] /home/kira07/.gradle/caches/9.9.3/transforms/b043b4c600bd86e860266381cedfa800/transformed/media3-session-1.11.1/AndroidManifest.xml:25:9-43:20
 63            android:name="androidx.media3.session.BluetoothValidationActivity"
-63-->[androidx.media3:media3-session:1.11.1] /home/kira07/.gradle/caches/9.9.3/transforms/e33a9a61d81045ad9fb0556f310f0ffd/transformed/media3-session-1.11.1/AndroidManifest.xml:26:13-79
+63-->[androidx.media3:media3-session:1.11.1] /home/kira07/.gradle/caches/9.9.3/transforms/b043b4c600bd86e860266381cedfa800/transformed/media3-session-1.11.1/AndroidManifest.xml:26:13-79
 64            android:excludeFromRecents="true"
-64-->[androidx.media3:media3-session:1.11.1] /home/kira07/.gradle/caches/9.9.3/transforms/e33a9a61d81045ad9fb0556f310f0ffd/transformed/media3-session-1.11.1/AndroidManifest.xml:27:13-46
+64-->[androidx.media3:media3-session:1.11.1] /home/kira07/.gradle/caches/9.9.3/transforms/b043b4c600bd86e860266381cedfa800/transformed/media3-session-1.11.1/AndroidManifest.xml:27:13-46
 65            android:exported="true"
-65-->[androidx.media3:media3-session:1.11.1] /home/kira07/.gradle/caches/9.9.3/transforms/e33a9a61d81045ad9fb0556f310f0ffd/transformed/media3-session-1.11.1/AndroidManifest.xml:28:13-36
+65-->[androidx.media3:media3-session:1.11.1] /home/kira07/.gradle/caches/9.9.3/transforms/b043b4c600bd86e860266381cedfa800/transformed/media3-session-1.11.1/AndroidManifest.xml:28:13-36
 66            android:noHistory="true"
-66-->[androidx.media3:media3-session:1.11.1] /home/kira07/.gradle/caches/9.9.3/transforms/e33a9a61d81045ad9fb0556f310f0ffd/transformed/media3-session-1.11.1/AndroidManifest.xml:29:13-37
+66-->[androidx.media3:media3-session:1.11.1] /home/kira07/.gradle/caches/9.9.3/transforms/b043b4c600bd86e860266381cedfa800/transformed/media3-session-1.11.1/AndroidManifest.xml:29:13-37
 67            android:permission="android.permission.BLUETOOTH_PRIVILEGED"
-67-->[androidx.media3:media3-session:1.11.1] /home/kira07/.gradle/caches/9.9.3/transforms/e33a9a61d81045ad9fb0556f310f0ffd/transformed/media3-session-1.11.1/AndroidManifest.xml:30:13-73
+67-->[androidx.media3:media3-session:1.11.1] /home/kira07/.gradle/caches/9.9.3/transforms/b043b4c600bd86e860266381cedfa800/transformed/media3-session-1.11.1/AndroidManifest.xml:30:13-73
 68            android:theme="@android:style/Theme.NoDisplay" >
-68-->[androidx.media3:media3-session:1.11.1] /home/kira07/.gradle/caches/9.9.3/transforms/e33a9a61d81045ad9fb0556f310f0ffd/transformed/media3-session-1.11.1/AndroidManifest.xml:31:13-59
+68-->[androidx.media3:media3-session:1.11.1] /home/kira07/.gradle/caches/9.9.3/transforms/b043b4c600bd86e860266381cedfa800/transformed/media3-session-1.11.1/AndroidManifest.xml:31:13-59
 69            <intent-filter>
-69-->[androidx.media3:media3-session:1.11.1] /home/kira07/.gradle/caches/9.9.3/transforms/e33a9a61d81045ad9fb0556f310f0ffd/transformed/media3-session-1.11.1/AndroidManifest.xml:32:13-42:29
+69-->[androidx.media3:media3-session:1.11.1] /home/kira07/.gradle/caches/9.9.3/transforms/b043b4c600bd86e860266381cedfa800/transformed/media3-session-1.11.1/AndroidManifest.xml:32:13-42:29
 70
 71                <!-- Omit CATEGORY_DEFAULT to avoid listing this app as a generic audio app. -->
 72                <action android:name="android.intent.action.VIEW" />
-72-->[androidx.media3:media3-session:1.11.1] /home/kira07/.gradle/caches/9.9.3/transforms/e33a9a61d81045ad9fb0556f310f0ffd/transformed/media3-session-1.11.1/AndroidManifest.xml:35:17-69
-72-->[androidx.media3:media3-session:1.11.1] /home/kira07/.gradle/caches/9.9.3/transforms/e33a9a61d81045ad9fb0556f310f0ffd/transformed/media3-session-1.11.1/AndroidManifest.xml:35:25-66
+72-->[androidx.media3:media3-session:1.11.1] /home/kira07/.gradle/caches/9.9.3/transforms/b043b4c600bd86e860266381cedfa800/transformed/media3-session-1.11.1/AndroidManifest.xml:35:17-69
+72-->[androidx.media3:media3-session:1.11.1] /home/kira07/.gradle/caches/9.9.3/transforms/b043b4c600bd86e860266381cedfa800/transformed/media3-session-1.11.1/AndroidManifest.xml:35:25-66
 73
 74                <data android:scheme="content" />
-74-->[androidx.media3:media3-session:1.11.1] /home/kira07/.gradle/caches/9.9.3/transforms/e33a9a61d81045ad9fb0556f310f0ffd/transformed/media3-session-1.11.1/AndroidManifest.xml:37:17-50
-74-->[androidx.media3:media3-session:1.11.1] /home/kira07/.gradle/caches/9.9.3/transforms/e33a9a61d81045ad9fb0556f310f0ffd/transformed/media3-session-1.11.1/AndroidManifest.xml:37:23-47
+74-->[androidx.media3:media3-session:1.11.1] /home/kira07/.gradle/caches/9.9.3/transforms/b043b4c600bd86e860266381cedfa800/transformed/media3-session-1.11.1/AndroidManifest.xml:37:17-50
+74-->[androidx.media3:media3-session:1.11.1] /home/kira07/.gradle/caches/9.9.3/transforms/b043b4c600bd86e860266381cedfa800/transformed/media3-session-1.11.1/AndroidManifest.xml:37:23-47
 75                <data android:host="media" />
-75-->[androidx.media3:media3-session:1.11.1] /home/kira07/.gradle/caches/9.9.3/transforms/e33a9a61d81045ad9fb0556f310f0ffd/transformed/media3-session-1.11.1/AndroidManifest.xml:37:17-50
+75-->[androidx.media3:media3-session:1.11.1] /home/kira07/.gradle/caches/9.9.3/transforms/b043b4c600bd86e860266381cedfa800/transformed/media3-session-1.11.1/AndroidManifest.xml:37:17-50
 76                <!-- Satisfies the probe used in Bluetooths's MediaPlayerList.java on API 36 and 37. -->
 77                <data android:pathPrefix="/internal/audio/media/" />
-77-->[androidx.media3:media3-session:1.11.1] /home/kira07/.gradle/caches/9.9.3/transforms/e33a9a61d81045ad9fb0556f310f0ffd/transformed/media3-session-1.11.1/AndroidManifest.xml:37:17-50
+77-->[androidx.media3:media3-session:1.11.1] /home/kira07/.gradle/caches/9.9.3/transforms/b043b4c600bd86e860266381cedfa800/transformed/media3-session-1.11.1/AndroidManifest.xml:37:17-50
 78                <data android:mimeType="audio/*" />
-78-->[androidx.media3:media3-session:1.11.1] /home/kira07/.gradle/caches/9.9.3/transforms/e33a9a61d81045ad9fb0556f310f0ffd/transformed/media3-session-1.11.1/AndroidManifest.xml:37:17-50
+78-->[androidx.media3:media3-session:1.11.1] /home/kira07/.gradle/caches/9.9.3/transforms/b043b4c600bd86e860266381cedfa800/transformed/media3-session-1.11.1/AndroidManifest.xml:37:17-50
 79            </intent-filter>
 80        </activity>
 81        <activity
-81-->[androidx.compose.ui:ui-tooling-android:1.13.1] /home/kira07/.gradle/caches/9.9.3/transforms/12beba86a7344f6c1dba38382fb8c2b8/transformed/ui-tooling/AndroidManifest.xml:23:9-25:39
+81-->[androidx.compose.ui:ui-tooling-android:1.13.1] /home/kira07/.gradle/caches/9.9.3/transforms/27843efab22819fc1bb74bae328dfd50/transformed/ui-tooling/AndroidManifest.xml:23:9-25:39
 82            android:name="androidx.compose.ui.tooling.PreviewActivity"
-82-->[androidx.compose.ui:ui-tooling-android:1.13.1] /home/kira07/.gradle/caches/9.9.3/transforms/12beba86a7344f6c1dba38382fb8c2b8/transformed/ui-tooling/AndroidManifest.xml:24:13-71
+82-->[androidx.compose.ui:ui-tooling-android:1.13.1] /home/kira07/.gradle/caches/9.9.3/transforms/27843efab22819fc1bb74bae328dfd50/transformed/ui-tooling/AndroidManifest.xml:24:13-71
 83            android:exported="true" />
-83-->[androidx.compose.ui:ui-tooling-android:1.13.1] /home/kira07/.gradle/caches/9.9.3/transforms/12beba86a7344f6c1dba38382fb8c2b8/transformed/ui-tooling/AndroidManifest.xml:25:13-36
+83-->[androidx.compose.ui:ui-tooling-android:1.13.1] /home/kira07/.gradle/caches/9.9.3/transforms/27843efab22819fc1bb74bae328dfd50/transformed/ui-tooling/AndroidManifest.xml:25:13-36
 84
 85        <provider
-85-->[androidx.emoji2:emoji2:1.7.0] /home/kira07/.gradle/caches/9.9.3/transforms/1a240899271e6aa8b958fcbae9b66902/transformed/emoji2-1.7.0/AndroidManifest.xml:24:9-32:20
+85-->[androidx.emoji2:emoji2:1.7.0] /home/kira07/.gradle/caches/9.9.3/transforms/8eec2a97511ec9e8861aa81bfee2fda0/transformed/emoji2-1.7.0/AndroidManifest.xml:24:9-32:20
 86            android:name="androidx.startup.InitializationProvider"
-86-->[androidx.emoji2:emoji2:1.7.0] /home/kira07/.gradle/caches/9.9.3/transforms/1a240899271e6aa8b958fcbae9b66902/transformed/emoji2-1.7.0/AndroidManifest.xml:25:13-67
+86-->[androidx.emoji2:emoji2:1.7.0] /home/kira07/.gradle/caches/9.9.3/transforms/8eec2a97511ec9e8861aa81bfee2fda0/transformed/emoji2-1.7.0/AndroidManifest.xml:25:13-67
 87            android:authorities="com.pulse.music.androidx-startup"
-87-->[androidx.emoji2:emoji2:1.7.0] /home/kira07/.gradle/caches/9.9.3/transforms/1a240899271e6aa8b958fcbae9b66902/transformed/emoji2-1.7.0/AndroidManifest.xml:26:13-68
+87-->[androidx.emoji2:emoji2:1.7.0] /home/kira07/.gradle/caches/9.9.3/transforms/8eec2a97511ec9e8861aa81bfee2fda0/transformed/emoji2-1.7.0/AndroidManifest.xml:26:13-68
 88            android:exported="false" >
-88-->[androidx.emoji2:emoji2:1.7.0] /home/kira07/.gradle/caches/9.9.3/transforms/1a240899271e6aa8b958fcbae9b66902/transformed/emoji2-1.7.0/AndroidManifest.xml:27:13-37
+88-->[androidx.emoji2:emoji2:1.7.0] /home/kira07/.gradle/caches/9.9.3/transforms/8eec2a97511ec9e8861aa81bfee2fda0/transformed/emoji2-1.7.0/AndroidManifest.xml:27:13-37
 89            <meta-data
-89-->[androidx.emoji2:emoji2:1.7.0] /home/kira07/.gradle/caches/9.9.3/transforms/1a240899271e6aa8b958fcbae9b66902/transformed/emoji2-1.7.0/AndroidManifest.xml:29:13-31:52
+89-->[androidx.emoji2:emoji2:1.7.0] /home/kira07/.gradle/caches/9.9.3/transforms/8eec2a97511ec9e8861aa81bfee2fda0/transformed/emoji2-1.7.0/AndroidManifest.xml:29:13-31:52
 90                android:name="androidx.emoji2.text.EmojiCompatInitializer"
-90-->[androidx.emoji2:emoji2:1.7.0] /home/kira07/.gradle/caches/9.9.3/transforms/1a240899271e6aa8b958fcbae9b66902/transformed/emoji2-1.7.0/AndroidManifest.xml:30:17-75
+90-->[androidx.emoji2:emoji2:1.7.0] /home/kira07/.gradle/caches/9.9.3/transforms/8eec2a97511ec9e8861aa81bfee2fda0/transformed/emoji2-1.7.0/AndroidManifest.xml:30:17-75
 91                android:value="androidx.startup" />
-91-->[androidx.emoji2:emoji2:1.7.0] /home/kira07/.gradle/caches/9.9.3/transforms/1a240899271e6aa8b958fcbae9b66902/transformed/emoji2-1.7.0/AndroidManifest.xml:31:17-49
+91-->[androidx.emoji2:emoji2:1.7.0] /home/kira07/.gradle/caches/9.9.3/transforms/8eec2a97511ec9e8861aa81bfee2fda0/transformed/emoji2-1.7.0/AndroidManifest.xml:31:17-49
 92            <meta-data
-92-->[androidx.lifecycle:lifecycle-process:2.11.1] /home/kira07/.gradle/caches/9.9.3/transforms/9ddc019f5557578449d3f6e0a85ea9a9/transformed/lifecycle-process-2.11.1/AndroidManifest.xml:29:13-31:52
+92-->[androidx.lifecycle:lifecycle-process:2.11.1] /home/kira07/.gradle/caches/9.9.3/transforms/d4d5ac8fc5eb8fe8518382846c50e3ef/transformed/lifecycle-process-2.11.1/AndroidManifest.xml:29:13-31:52
 93                android:name="androidx.lifecycle.ProcessLifecycleInitializer"
-93-->[androidx.lifecycle:lifecycle-process:2.11.1] /home/kira07/.gradle/caches/9.9.3/transforms/9ddc019f5557578449d3f6e0a85ea9a9/transformed/lifecycle-process-2.11.1/AndroidManifest.xml:30:17-78
+93-->[androidx.lifecycle:lifecycle-process:2.11.1] /home/kira07/.gradle/caches/9.9.3/transforms/d4d5ac8fc5eb8fe8518382846c50e3ef/transformed/lifecycle-process-2.11.1/AndroidManifest.xml:30:17-78
 94                android:value="androidx.startup" />
-94-->[androidx.lifecycle:lifecycle-process:2.11.1] /home/kira07/.gradle/caches/9.9.3/transforms/9ddc019f5557578449d3f6e0a85ea9a9/transformed/lifecycle-process-2.11.1/AndroidManifest.xml:31:17-49
+94-->[androidx.lifecycle:lifecycle-process:2.11.1] /home/kira07/.gradle/caches/9.9.3/transforms/d4d5ac8fc5eb8fe8518382846c50e3ef/transformed/lifecycle-process-2.11.1/AndroidManifest.xml:31:17-49
 95            <meta-data
-95-->[com.squareup.okhttp3:okhttp-android:5.5.1] /home/kira07/.gradle/caches/9.9.3/transforms/8ced84b7c1c878d0a873bd568ec1dddd/transformed/okhttp/AndroidManifest.xml:16:13-18:52
+95-->[com.squareup.okhttp3:okhttp-android:5.5.1] /home/kira07/.gradle/caches/9.9.3/transforms/4b48af21c67192694a358de0faeb8dd2/transformed/okhttp/AndroidManifest.xml:16:13-18:52
 96                android:name="okhttp3.internal.platform.PlatformInitializer"
-96-->[com.squareup.okhttp3:okhttp-android:5.5.1] /home/kira07/.gradle/caches/9.9.3/transforms/8ced84b7c1c878d0a873bd568ec1dddd/transformed/okhttp/AndroidManifest.xml:17:17-77
+96-->[com.squareup.okhttp3:okhttp-android:5.5.1] /home/kira07/.gradle/caches/9.9.3/transforms/4b48af21c67192694a358de0faeb8dd2/transformed/okhttp/AndroidManifest.xml:17:17-77
 97                android:value="androidx.startup" />
-97-->[com.squareup.okhttp3:okhttp-android:5.5.1] /home/kira07/.gradle/caches/9.9.3/transforms/8ced84b7c1c878d0a873bd568ec1dddd/transformed/okhttp/AndroidManifest.xml:18:17-49
+97-->[com.squareup.okhttp3:okhttp-android:5.5.1] /home/kira07/.gradle/caches/9.9.3/transforms/4b48af21c67192694a358de0faeb8dd2/transformed/okhttp/AndroidManifest.xml:18:17-49
 98            <meta-data
-98-->[androidx.profileinstaller:profileinstaller:1.4.1] /home/kira07/.gradle/caches/9.9.3/transforms/9024353eac0e1a226c862b008b6838d2/transformed/profileinstaller-1.4.1/AndroidManifest.xml:29:13-31:52
+98-->[androidx.profileinstaller:profileinstaller:1.4.1] /home/kira07/.gradle/caches/9.9.3/transforms/42120ad9a22184a7809a8c0163a8cb1b/transformed/profileinstaller-1.4.1/AndroidManifest.xml:29:13-31:52
 99                android:name="androidx.profileinstaller.ProfileInstallerInitializer"
-99-->[androidx.profileinstaller:profileinstaller:1.4.1] /home/kira07/.gradle/caches/9.9.3/transforms/9024353eac0e1a226c862b008b6838d2/transformed/profileinstaller-1.4.1/AndroidManifest.xml:30:17-85
+99-->[androidx.profileinstaller:profileinstaller:1.4.1] /home/kira07/.gradle/caches/9.9.3/transforms/42120ad9a22184a7809a8c0163a8cb1b/transformed/profileinstaller-1.4.1/AndroidManifest.xml:30:17-85
 100                android:value="androidx.startup" />
-100-->[androidx.profileinstaller:profileinstaller:1.4.1] /home/kira07/.gradle/caches/9.9.3/transforms/9024353eac0e1a226c862b008b6838d2/transformed/profileinstaller-1.4.1/AndroidManifest.xml:31:17-49
+100-->[androidx.profileinstaller:profileinstaller:1.4.1] /home/kira07/.gradle/caches/9.9.3/transforms/42120ad9a22184a7809a8c0163a8cb1b/transformed/profileinstaller-1.4.1/AndroidManifest.xml:31:17-49
 101        </provider>
 102
 103        <uses-library
-103-->[androidx.window:window:1.5.0] /home/kira07/.gradle/caches/9.9.3/transforms/5f0d9744ae9840d7e48085770bfc6c7d/transformed/window-1.5.0/AndroidManifest.xml:23:9-25:40
+103-->[androidx.window:window:1.5.0] /home/kira07/.gradle/caches/9.9.3/transforms/1cbc65808884d0ec8eb9bbceb92e9a07/transformed/window-1.5.0/AndroidManifest.xml:23:9-25:40
 104            android:name="androidx.window.extensions"
-104-->[androidx.window:window:1.5.0] /home/kira07/.gradle/caches/9.9.3/transforms/5f0d9744ae9840d7e48085770bfc6c7d/transformed/window-1.5.0/AndroidManifest.xml:24:13-54
+104-->[androidx.window:window:1.5.0] /home/kira07/.gradle/caches/9.9.3/transforms/1cbc65808884d0ec8eb9bbceb92e9a07/transformed/window-1.5.0/AndroidManifest.xml:24:13-54
 105            android:required="false" />
-105-->[androidx.window:window:1.5.0] /home/kira07/.gradle/caches/9.9.3/transforms/5f0d9744ae9840d7e48085770bfc6c7d/transformed/window-1.5.0/AndroidManifest.xml:25:13-37
+105-->[androidx.window:window:1.5.0] /home/kira07/.gradle/caches/9.9.3/transforms/1cbc65808884d0ec8eb9bbceb92e9a07/transformed/window-1.5.0/AndroidManifest.xml:25:13-37
 106        <uses-library
-106-->[androidx.window:window:1.5.0] /home/kira07/.gradle/caches/9.9.3/transforms/5f0d9744ae9840d7e48085770bfc6c7d/transformed/window-1.5.0/AndroidManifest.xml:26:9-28:40
+106-->[androidx.window:window:1.5.0] /home/kira07/.gradle/caches/9.9.3/transforms/1cbc65808884d0ec8eb9bbceb92e9a07/transformed/window-1.5.0/AndroidManifest.xml:26:9-28:40
 107            android:name="androidx.window.sidecar"
-107-->[androidx.window:window:1.5.0] /home/kira07/.gradle/caches/9.9.3/transforms/5f0d9744ae9840d7e48085770bfc6c7d/transformed/window-1.5.0/AndroidManifest.xml:27:13-51
+107-->[androidx.window:window:1.5.0] /home/kira07/.gradle/caches/9.9.3/transforms/1cbc65808884d0ec8eb9bbceb92e9a07/transformed/window-1.5.0/AndroidManifest.xml:27:13-51
 108            android:required="false" />
-108-->[androidx.window:window:1.5.0] /home/kira07/.gradle/caches/9.9.3/transforms/5f0d9744ae9840d7e48085770bfc6c7d/transformed/window-1.5.0/AndroidManifest.xml:28:13-37
+108-->[androidx.window:window:1.5.0] /home/kira07/.gradle/caches/9.9.3/transforms/1cbc65808884d0ec8eb9bbceb92e9a07/transformed/window-1.5.0/AndroidManifest.xml:28:13-37
 109
 110        <service
-110-->[androidx.room:room-runtime-android:2.8.5] /home/kira07/.gradle/caches/9.9.3/transforms/d57cc6d5b51750c7e13546df50563510/transformed/room-runtime/AndroidManifest.xml:24:9-28:63
+110-->[androidx.room:room-runtime-android:2.8.5] /home/kira07/.gradle/caches/9.9.3/transforms/174b5d9b5d186a522e7a9388e60dba94/transformed/room-runtime/AndroidManifest.xml:24:9-28:63
 111            android:name="androidx.room.MultiInstanceInvalidationService"
-111-->[androidx.room:room-runtime-android:2.8.5] /home/kira07/.gradle/caches/9.9.3/transforms/d57cc6d5b51750c7e13546df50563510/transformed/room-runtime/AndroidManifest.xml:25:13-74
+111-->[androidx.room:room-runtime-android:2.8.5] /home/kira07/.gradle/caches/9.9.3/transforms/174b5d9b5d186a522e7a9388e60dba94/transformed/room-runtime/AndroidManifest.xml:25:13-74
 112            android:directBootAware="true"
-112-->[androidx.room:room-runtime-android:2.8.5] /home/kira07/.gradle/caches/9.9.3/transforms/d57cc6d5b51750c7e13546df50563510/transformed/room-runtime/AndroidManifest.xml:26:13-43
+112-->[androidx.room:room-runtime-android:2.8.5] /home/kira07/.gradle/caches/9.9.3/transforms/174b5d9b5d186a522e7a9388e60dba94/transformed/room-runtime/AndroidManifest.xml:26:13-43
 113            android:exported="false" />
-113-->[androidx.room:room-runtime-android:2.8.5] /home/kira07/.gradle/caches/9.9.3/transforms/d57cc6d5b51750c7e13546df50563510/transformed/room-runtime/AndroidManifest.xml:27:13-37
+113-->[androidx.room:room-runtime-android:2.8.5] /home/kira07/.gradle/caches/9.9.3/transforms/174b5d9b5d186a522e7a9388e60dba94/transformed/room-runtime/AndroidManifest.xml:27:13-37
 114
 115        <receiver
-115-->[androidx.profileinstaller:profileinstaller:1.4.1] /home/kira07/.gradle/caches/9.9.3/transforms/9024353eac0e1a226c862b008b6838d2/transformed/profileinstaller-1.4.1/AndroidManifest.xml:34:9-52:20
+115-->[androidx.profileinstaller:profileinstaller:1.4.1] /home/kira07/.gradle/caches/9.9.3/transforms/42120ad9a22184a7809a8c0163a8cb1b/transformed/profileinstaller-1.4.1/AndroidManifest.xml:34:9-52:20
 116            android:name="androidx.profileinstaller.ProfileInstallReceiver"
-116-->[androidx.profileinstaller:profileinstaller:1.4.1] /home/kira07/.gradle/caches/9.9.3/transforms/9024353eac0e1a226c862b008b6838d2/transformed/profileinstaller-1.4.1/AndroidManifest.xml:35:13-76
+116-->[androidx.profileinstaller:profileinstaller:1.4.1] /home/kira07/.gradle/caches/9.9.3/transforms/42120ad9a22184a7809a8c0163a8cb1b/transformed/profileinstaller-1.4.1/AndroidManifest.xml:35:13-76
 117            android:directBootAware="false"
-117-->[androidx.profileinstaller:profileinstaller:1.4.1] /home/kira07/.gradle/caches/9.9.3/transforms/9024353eac0e1a226c862b008b6838d2/transformed/profileinstaller-1.4.1/AndroidManifest.xml:36:13-44
+117-->[androidx.profileinstaller:profileinstaller:1.4.1] /home/kira07/.gradle/caches/9.9.3/transforms/42120ad9a22184a7809a8c0163a8cb1b/transformed/profileinstaller-1.4.1/AndroidManifest.xml:36:13-44
 118            android:enabled="true"
-118-->[androidx.profileinstaller:profileinstaller:1.4.1] /home/kira07/.gradle/caches/9.9.3/transforms/9024353eac0e1a226c862b008b6838d2/transformed/profileinstaller-1.4.1/AndroidManifest.xml:37:13-35
+118-->[androidx.profileinstaller:profileinstaller:1.4.1] /home/kira07/.gradle/caches/9.9.3/transforms/42120ad9a22184a7809a8c0163a8cb1b/transformed/profileinstaller-1.4.1/AndroidManifest.xml:37:13-35
 119            android:exported="true"
-119-->[androidx.profileinstaller:profileinstaller:1.4.1] /home/kira07/.gradle/caches/9.9.3/transforms/9024353eac0e1a226c862b008b6838d2/transformed/profileinstaller-1.4.1/AndroidManifest.xml:38:13-36
+119-->[androidx.profileinstaller:profileinstaller:1.4.1] /home/kira07/.gradle/caches/9.9.3/transforms/42120ad9a22184a7809a8c0163a8cb1b/transformed/profileinstaller-1.4.1/AndroidManifest.xml:38:13-36
 120            android:permission="android.permission.DUMP" >
-120-->[androidx.profileinstaller:profileinstaller:1.4.1] /home/kira07/.gradle/caches/9.9.3/transforms/9024353eac0e1a226c862b008b6838d2/transformed/profileinstaller-1.4.1/AndroidManifest.xml:39:13-57
+120-->[androidx.profileinstaller:profileinstaller:1.4.1] /home/kira07/.gradle/caches/9.9.3/transforms/42120ad9a22184a7809a8c0163a8cb1b/transformed/profileinstaller-1.4.1/AndroidManifest.xml:39:13-57
 121            <intent-filter>
-121-->[androidx.profileinstaller:profileinstaller:1.4.1] /home/kira07/.gradle/caches/9.9.3/transforms/9024353eac0e1a226c862b008b6838d2/transformed/profileinstaller-1.4.1/AndroidManifest.xml:40:13-42:29
+121-->[androidx.profileinstaller:profileinstaller:1.4.1] /home/kira07/.gradle/caches/9.9.3/transforms/42120ad9a22184a7809a8c0163a8cb1b/transformed/profileinstaller-1.4.1/AndroidManifest.xml:40:13-42:29
 122                <action android:name="androidx.profileinstaller.action.INSTALL_PROFILE" />
-122-->[androidx.profileinstaller:profileinstaller:1.4.1] /home/kira07/.gradle/caches/9.9.3/transforms/9024353eac0e1a226c862b008b6838d2/transformed/profileinstaller-1.4.1/AndroidManifest.xml:41:17-91
-122-->[androidx.profileinstaller:profileinstaller:1.4.1] /home/kira07/.gradle/caches/9.9.3/transforms/9024353eac0e1a226c862b008b6838d2/transformed/profileinstaller-1.4.1/AndroidManifest.xml:41:25-88
+122-->[androidx.profileinstaller:profileinstaller:1.4.1] /home/kira07/.gradle/caches/9.9.3/transforms/42120ad9a22184a7809a8c0163a8cb1b/transformed/profileinstaller-1.4.1/AndroidManifest.xml:41:17-91
+122-->[androidx.profileinstaller:profileinstaller:1.4.1] /home/kira07/.gradle/caches/9.9.3/transforms/42120ad9a22184a7809a8c0163a8cb1b/transformed/profileinstaller-1.4.1/AndroidManifest.xml:41:25-88
 123            </intent-filter>
 124            <intent-filter>
-124-->[androidx.profileinstaller:profileinstaller:1.4.1] /home/kira07/.gradle/caches/9.9.3/transforms/9024353eac0e1a226c862b008b6838d2/transformed/profileinstaller-1.4.1/AndroidManifest.xml:43:13-45:29
+124-->[androidx.profileinstaller:profileinstaller:1.4.1] /home/kira07/.gradle/caches/9.9.3/transforms/42120ad9a22184a7809a8c0163a8cb1b/transformed/profileinstaller-1.4.1/AndroidManifest.xml:43:13-45:29
 125                <action android:name="androidx.profileinstaller.action.SKIP_FILE" />
-125-->[androidx.profileinstaller:profileinstaller:1.4.1] /home/kira07/.gradle/caches/9.9.3/transforms/9024353eac0e1a226c862b008b6838d2/transformed/profileinstaller-1.4.1/AndroidManifest.xml:44:17-85
-125-->[androidx.profileinstaller:profileinstaller:1.4.1] /home/kira07/.gradle/caches/9.9.3/transforms/9024353eac0e1a226c862b008b6838d2/transformed/profileinstaller-1.4.1/AndroidManifest.xml:44:25-82
+125-->[androidx.profileinstaller:profileinstaller:1.4.1] /home/kira07/.gradle/caches/9.9.3/transforms/42120ad9a22184a7809a8c0163a8cb1b/transformed/profileinstaller-1.4.1/AndroidManifest.xml:44:17-85
+125-->[androidx.profileinstaller:profileinstaller:1.4.1] /home/kira07/.gradle/caches/9.9.3/transforms/42120ad9a22184a7809a8c0163a8cb1b/transformed/profileinstaller-1.4.1/AndroidManifest.xml:44:25-82
 126            </intent-filter>
 127            <intent-filter>
-127-->[androidx.profileinstaller:profileinstaller:1.4.1] /home/kira07/.gradle/caches/9.9.3/transforms/9024353eac0e1a226c862b008b6838d2/transformed/profileinstaller-1.4.1/AndroidManifest.xml:46:13-48:29
+127-->[androidx.profileinstaller:profileinstaller:1.4.1] /home/kira07/.gradle/caches/9.9.3/transforms/42120ad9a22184a7809a8c0163a8cb1b/transformed/profileinstaller-1.4.1/AndroidManifest.xml:46:13-48:29
 128                <action android:name="androidx.profileinstaller.action.SAVE_PROFILE" />
-128-->[androidx.profileinstaller:profileinstaller:1.4.1] /home/kira07/.gradle/caches/9.9.3/transforms/9024353eac0e1a226c862b008b6838d2/transformed/profileinstaller-1.4.1/AndroidManifest.xml:47:17-88
-128-->[androidx.profileinstaller:profileinstaller:1.4.1] /home/kira07/.gradle/caches/9.9.3/transforms/9024353eac0e1a226c862b008b6838d2/transformed/profileinstaller-1.4.1/AndroidManifest.xml:47:25-85
+128-->[androidx.profileinstaller:profileinstaller:1.4.1] /home/kira07/.gradle/caches/9.9.3/transforms/42120ad9a22184a7809a8c0163a8cb1b/transformed/profileinstaller-1.4.1/AndroidManifest.xml:47:17-88
+128-->[androidx.profileinstaller:profileinstaller:1.4.1] /home/kira07/.gradle/caches/9.9.3/transforms/42120ad9a22184a7809a8c0163a8cb1b/transformed/profileinstaller-1.4.1/AndroidManifest.xml:47:25-85
 129            </intent-filter>
 130            <intent-filter>
-130-->[androidx.profileinstaller:profileinstaller:1.4.1] /home/kira07/.gradle/caches/9.9.3/transforms/9024353eac0e1a226c862b008b6838d2/transformed/profileinstaller-1.4.1/AndroidManifest.xml:49:13-51:29
+130-->[androidx.profileinstaller:profileinstaller:1.4.1] /home/kira07/.gradle/caches/9.9.3/transforms/42120ad9a22184a7809a8c0163a8cb1b/transformed/profileinstaller-1.4.1/AndroidManifest.xml:49:13-51:29
 131                <action android:name="androidx.profileinstaller.action.BENCHMARK_OPERATION" />
-131-->[androidx.profileinstaller:profileinstaller:1.4.1] /home/kira07/.gradle/caches/9.9.3/transforms/9024353eac0e1a226c862b008b6838d2/transformed/profileinstaller-1.4.1/AndroidManifest.xml:50:17-95
-131-->[androidx.profileinstaller:profileinstaller:1.4.1] /home/kira07/.gradle/caches/9.9.3/transforms/9024353eac0e1a226c862b008b6838d2/transformed/profileinstaller-1.4.1/AndroidManifest.xml:50:25-92
+131-->[androidx.profileinstaller:profileinstaller:1.4.1] /home/kira07/.gradle/caches/9.9.3/transforms/42120ad9a22184a7809a8c0163a8cb1b/transformed/profileinstaller-1.4.1/AndroidManifest.xml:50:17-95
+131-->[androidx.profileinstaller:profileinstaller:1.4.1] /home/kira07/.gradle/caches/9.9.3/transforms/42120ad9a22184a7809a8c0163a8cb1b/transformed/profileinstaller-1.4.1/AndroidManifest.xml:50:25-92
 132            </intent-filter>
 133        </receiver>
 134    </application>

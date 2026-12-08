@@ -10,9 +10,9 @@ import org.junit.Test
 class MediaItemMapperTest {
 
     @Test
-    fun `round-trip snapshot preserves Audius track metadata losslessly`() {
+    fun `round-trip snapshot preserves online track metadata losslessly`() {
         val original = Track(
-            id = "audius:abc123",
+            id = "youtube-music:abc123DEF45",
             title = "Midnight Velocity",
             artistName = "Aether",
             artistId = "user99",
@@ -20,10 +20,10 @@ class MediaItemMapperTest {
             albumId = "alb77",
             durationMs = 245_000L,
             artworkUrl = "https://cdn.example/art.jpg",
-            streamUrl = "https://api.audius.co/v1/tracks/abc123/stream",
+            streamUrl = "pulsemusic://catalog/abc123DEF45",
             genre = "Synthwave",
             playCount = 9981L,
-            source = TrackSource.AUDIUS,
+            source = TrackSource.ONLINE,
         )
 
         val restored = original.toSnapshot().toTrack()

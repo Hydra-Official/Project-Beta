@@ -6,6 +6,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.pulse.music.domain.model.Track
 import com.pulse.music.domain.model.TrackSource
+import com.pulse.music.domain.model.storedStreamUrl
 
 @Entity(tableName = "tracks")
 data class TrackEntity(
@@ -73,6 +74,23 @@ data class RecentlyPlayedEntity(
     val playedAt: Long,
 )
 
+@Entity(tableName = "lyrics_cache")
+data class LyricsEntity(
+    @PrimaryKey val trackId: String,
+    val syncedLyrics: String?,
+    val plainLyrics: String?,
+    val isInstrumental: Boolean,
+    val found: Boolean,
+    val fetchedAt: Long,
+)
+
+@Entity(tableName = "artwork_cache")
+data class ArtworkCacheEntity(
+    @PrimaryKey val lookupKey: String,
+    val artworkUrl: String?,
+    val fetchedAt: Long,
+)
+
 data class PlaylistArtworkRow(
     val playlistId: Long,
     val artworkUrl: String?,
@@ -93,17 +111,20 @@ fun Track.toEntity(): TrackEntity = TrackEntity(
     source = source.name,
 )
 
-fun TrackEntity.toDomain(): Track = Track(
-    id = id,
-    title = title,
-    artistName = artistName,
-    artistId = artistId,
-    albumTitle = albumTitle,
-    albumId = albumId,
-    durationMs = durationMs,
-    artworkUrl = artworkUrl,
-    streamUrl = streamUrl,
-    genre = genre,
-    playCount = playCount,
-    source = runCatching { TrackSource.valueOf(source) }.getOrDefault(TrackSource.AUDIUS),
-)
+fun TrackEntity.toDomain(): Track {
+    val trackSource = TrackSource.fromStored(source)
+    return Track(
+        id = id,
+        title = title,
+        artistName = artistName,
+        artistId = artistId.takeUnless { trackSource == TrackSource.UNAVAILABLE },
+        albumTitle = albumTitle,
+        albumId = albumId.takeUnless { trackSource == TrackSource.UNAVAILABLE },
+        durationMs = durationMs,
+        artworkUrl = artworkUrl,
+        streamUrl = storedStreamUrl(id, streamUrl, trackSource),
+        genre = genre,
+        playCount = playCount,
+        source = trackSource,
+    )
+}

@@ -8,6 +8,7 @@ import com.pulse.music.data.repository.LibraryRepository
 import com.pulse.music.domain.model.Track
 import com.pulse.music.domain.model.UserPlaylist
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -37,6 +38,7 @@ class HomeViewModel @Inject constructor(
     private val isLoading = MutableStateFlow(true)
     private val errorMessage = MutableStateFlow<String?>(null)
     private val feed = MutableStateFlow(HomeFeed())
+    private var feedJob: Job? = null
 
     private val feedState = combine(selectedGenre, isLoading, errorMessage, feed) { genre, loading, err, homeFeed ->
         FeedSnapshot(genre, loading, err, homeFeed)
@@ -84,7 +86,8 @@ class HomeViewModel @Inject constructor(
     }
 
     private fun loadFeed(genre: String) {
-        viewModelScope.launch {
+        feedJob?.cancel()
+        feedJob = viewModelScope.launch {
             isLoading.value = true
             errorMessage.value = null
             catalogRepository.getHomeFeed(genre = genre.takeUnless { it == "All" })

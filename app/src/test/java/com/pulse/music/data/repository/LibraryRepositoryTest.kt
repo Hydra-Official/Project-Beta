@@ -30,7 +30,7 @@ class LibraryRepositoryTest {
         artistName = "Artist A",
         artworkUrl = "https://cdn.example/a.jpg",
         streamUrl = "https://api.audius.co/v1/tracks/a/stream",
-        source = TrackSource.AUDIUS,
+        source = TrackSource.ONLINE,
     )
 
     private val trackB = Track(
@@ -39,7 +39,7 @@ class LibraryRepositoryTest {
         artistName = "Artist B",
         artworkUrl = "https://cdn.example/b.jpg",
         streamUrl = "https://api.audius.co/v1/tracks/b/stream",
-        source = TrackSource.AUDIUS,
+        source = TrackSource.ONLINE,
     )
 
     @Test
@@ -97,7 +97,12 @@ class LibraryRepositoryTest {
         repo.removeTrackFromPlaylist(playlistId, "audius:a")
         assertEquals(listOf("audius:b"), repo.observePlaylistTracks(playlistId).first().map { it.id })
 
+        val newPlaylist = repo.createPlaylistWithTracks("Imported", listOf(trackB, trackA, trackB))
+        assertEquals(listOf("audius:b", "audius:a"), repo.observePlaylistTracks(newPlaylist).first().map { it.id })
+        assertEquals(listOf("audius:b"), repo.observePlaylistTracks(playlistId).first().map { it.id })
+
         repo.deletePlaylist(playlistId)
+        repo.deletePlaylist(newPlaylist)
         assertTrue(repo.observePlaylists().first().isEmpty())
     }
 
@@ -134,6 +139,13 @@ class LibraryRepositoryTest {
             likes.value = likes.value - trackId
         }
 
+        override suspend fun updateArtworkIfMissing(trackId: String, artworkUrl: String) {
+            val existing = tracks.value[trackId] ?: return
+            if (existing.artworkUrl.isNullOrBlank()) {
+                tracks.value = tracks.value + (trackId to existing.copy(artworkUrl = artworkUrl))
+            }
+        }
+
         override fun observePlaylists(): Flow<List<PlaylistEntity>> =
             playlists.map { it.values.sortedByDescending { p -> p.updatedAt } }
 
@@ -158,6 +170,14 @@ class LibraryRepositoryTest {
             val id = nextPlaylistId++
             playlists.value = playlists.value + (id to playlist.copy(id = id))
             return id
+        }
+
+        override suspend fun insertMissingTracks(tracks: List<TrackEntity>) {
+            this.tracks.value = tracks.associateBy { it.id } + this.tracks.value
+        }
+
+        override suspend fun insertPlaylistTracks(entries: List<PlaylistTrackEntity>) {
+            playlistTracks.value += entries
         }
 
         override suspend fun updatePlaylist(playlistId: Long, name: String, description: String, updatedAt: Long) {

@@ -3,12 +3,18 @@ package com.pulse.music.ui.library
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pulse.music.data.repository.LibraryRepository
+import com.pulse.music.data.repository.MatchedPlaylist
+import com.pulse.music.data.repository.PlaylistImportException
+import com.pulse.music.data.repository.PlaylistImporter
 import com.pulse.music.domain.model.Track
 import com.pulse.music.domain.model.UserPlaylist
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -29,10 +35,24 @@ data class LibraryUiState(
     val hasAudioPermission: Boolean = false,
 )
 
+sealed interface PlaylistImportState {
+    data object Ready : PlaylistImportState
+    data object Reading : PlaylistImportState
+    data class Matching(val processed: Int, val total: Int) : PlaylistImportState
+    data object Saving : PlaylistImportState
+    data class Failed(val message: String) : PlaylistImportState
+    data class Complete(val playlistId: Long, val playlist: MatchedPlaylist) : PlaylistImportState
+}
+
 @HiltViewModel
 class LibraryViewModel @Inject constructor(
     private val libraryRepository: LibraryRepository,
+    private val playlistImporter: PlaylistImporter,
 ) : ViewModel() {
+
+    private val importState = MutableStateFlow<PlaylistImportState>(PlaylistImportState.Ready)
+    val playlistImport = importState.asStateFlow()
+    private var importJob: Job? = null
 
     private val filterFlow = MutableStateFlow(LibraryFilter.ALL)
     private val permissionFlow = MutableStateFlow(libraryRepository.hasLocalAudioPermission())
@@ -84,6 +104,34 @@ class LibraryViewModel @Inject constructor(
         viewModelScope.launch {
             libraryRepository.createPlaylist(name, description)
         }
+    }
+
+    fun importSpotifyPlaylist(link: String) {
+        if (link.isBlank() || importJob?.isActive == true) return
+        importState.value = PlaylistImportState.Reading
+        importJob = viewModelScope.launch {
+            try {
+                val match = playlistImporter.matchSpotifyPlaylist(link) { processed, total ->
+                    importState.value = PlaylistImportState.Matching(processed, total)
+                }
+                importState.value = PlaylistImportState.Saving
+                val id = libraryRepository.createPlaylistWithTracks(match.name, match.tracks)
+                importState.value = PlaylistImportState.Complete(id, match)
+                filterFlow.value = LibraryFilter.PLAYLISTS
+            } catch (canceled: CancellationException) {
+                throw canceled
+            } catch (error: PlaylistImportException) {
+                importState.value = PlaylistImportState.Failed(error.message.orEmpty())
+            } catch (_: Exception) {
+                importState.value = PlaylistImportState.Failed("Pulse couldn't finish importing the playlist. Try again.")
+            }
+        }
+    }
+
+    fun closePlaylistImport() {
+        if (importState.value == PlaylistImportState.Saving) return
+        importJob?.cancel()
+        importState.value = PlaylistImportState.Ready
     }
 
     fun renamePlaylist(playlistId: Long, name: String, description: String) {

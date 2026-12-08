@@ -903,3 +903,4 @@ int styleable mc3_scheme_mc3_tertiary 39
 int styleable mc3_scheme_mc3_tertiary_container 40
 int styleable mc3_scheme_mc3_tertiary_fixed 41
 int styleable mc3_scheme_mc3_tertiary_fixed_dim 42
+int xml debug_network_security_config 0x7f0e0000

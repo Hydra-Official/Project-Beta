@@ -6,24 +6,35 @@ import android.view.View;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.SavedStateHandle;
 import androidx.lifecycle.ViewModel;
+import androidx.media3.datasource.cache.SimpleCache;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
+import com.pulse.music.data.catalog.OnlineCatalog;
+import com.pulse.music.data.local.db.ArtworkCacheDao;
 import com.pulse.music.data.local.db.HistoryDao;
 import com.pulse.music.data.local.db.LibraryDao;
+import com.pulse.music.data.local.db.LyricsDao;
 import com.pulse.music.data.local.db.PlaylistDao;
 import com.pulse.music.data.local.db.PulseDatabase;
 import com.pulse.music.data.local.mediastore.LocalAudioScanner;
-import com.pulse.music.data.remote.AudiusApiService;
+import com.pulse.music.data.remote.DefaultArtworkEnricher;
+import com.pulse.music.data.remote.LrclibApiService;
+import com.pulse.music.data.remote.MusicBrainzApiService;
 import com.pulse.music.data.repository.DefaultCatalogRepository;
 import com.pulse.music.data.repository.DefaultLibraryRepository;
+import com.pulse.music.data.repository.DefaultLyricsRepository;
+import com.pulse.music.di.DatabaseModule_ProvideArtworkCacheDaoFactory;
 import com.pulse.music.di.DatabaseModule_ProvideDatabaseFactory;
 import com.pulse.music.di.DatabaseModule_ProvideHistoryDaoFactory;
 import com.pulse.music.di.DatabaseModule_ProvideLibraryDaoFactory;
+import com.pulse.music.di.DatabaseModule_ProvideLyricsDaoFactory;
 import com.pulse.music.di.DatabaseModule_ProvidePlaylistDaoFactory;
-import com.pulse.music.di.NetworkModule_ProvideAudiusApiServiceFactory;
+import com.pulse.music.di.NetworkModule_ProvideAudioCacheFactory;
 import com.pulse.music.di.NetworkModule_ProvideJsonFactory;
+import com.pulse.music.di.NetworkModule_ProvideLrclibApiServiceFactory;
+import com.pulse.music.di.NetworkModule_ProvideMusicBrainzApiServiceFactory;
 import com.pulse.music.di.NetworkModule_ProvideOkHttpClientFactory;
-import com.pulse.music.di.NetworkModule_ProvideRetrofitFactory;
+import com.pulse.music.di.NetworkModule_ProvideOnlineCatalogFactory;
 import com.pulse.music.playback.PlaybackController;
 import com.pulse.music.playback.PulsePlaybackService;
 import com.pulse.music.playback.PulsePlaybackService_MembersInjector;
@@ -31,10 +42,10 @@ import com.pulse.music.ui.detail.ArtistDetailViewModel;
 import com.pulse.music.ui.detail.ArtistDetailViewModel_HiltModules;
 import com.pulse.music.ui.detail.ArtistDetailViewModel_HiltModules_BindsModule_Binds_LazyMapKey;
 import com.pulse.music.ui.detail.ArtistDetailViewModel_HiltModules_KeyModule_Provide_LazyMapKey;
-import com.pulse.music.ui.detail.AudiusCollectionViewModel;
-import com.pulse.music.ui.detail.AudiusCollectionViewModel_HiltModules;
-import com.pulse.music.ui.detail.AudiusCollectionViewModel_HiltModules_BindsModule_Binds_LazyMapKey;
-import com.pulse.music.ui.detail.AudiusCollectionViewModel_HiltModules_KeyModule_Provide_LazyMapKey;
+import com.pulse.music.ui.detail.CatalogCollectionViewModel;
+import com.pulse.music.ui.detail.CatalogCollectionViewModel_HiltModules;
+import com.pulse.music.ui.detail.CatalogCollectionViewModel_HiltModules_BindsModule_Binds_LazyMapKey;
+import com.pulse.music.ui.detail.CatalogCollectionViewModel_HiltModules_KeyModule_Provide_LazyMapKey;
 import com.pulse.music.ui.detail.LikedSongsViewModel;
 import com.pulse.music.ui.detail.LikedSongsViewModel_HiltModules;
 import com.pulse.music.ui.detail.LikedSongsViewModel_HiltModules_BindsModule_Binds_LazyMapKey;
@@ -92,7 +103,6 @@ import java.util.Set;
 import javax.annotation.processing.Generated;
 import kotlinx.serialization.json.Json;
 import okhttp3.OkHttpClient;
-import retrofit2.Retrofit;
 
 @DaggerGenerated
 @Generated(
@@ -418,7 +428,7 @@ public final class DaggerPulseApplication_HiltComponents_SingletonC {
     ImmutableMap keySetMapOfClassOfObjectAndBooleanBuilder() {
       ImmutableMap.Builder mapBuilder = ImmutableMap.<String, Boolean>builderWithExpectedSize(10);
       mapBuilder.put(ArtistDetailViewModel_HiltModules_KeyModule_Provide_LazyMapKey.lazyClassKeyName, ArtistDetailViewModel_HiltModules.KeyModule.provide());
-      mapBuilder.put(AudiusCollectionViewModel_HiltModules_KeyModule_Provide_LazyMapKey.lazyClassKeyName, AudiusCollectionViewModel_HiltModules.KeyModule.provide());
+      mapBuilder.put(CatalogCollectionViewModel_HiltModules_KeyModule_Provide_LazyMapKey.lazyClassKeyName, CatalogCollectionViewModel_HiltModules.KeyModule.provide());
       mapBuilder.put(HomeViewModel_HiltModules_KeyModule_Provide_LazyMapKey.lazyClassKeyName, HomeViewModel_HiltModules.KeyModule.provide());
       mapBuilder.put(LibraryViewModel_HiltModules_KeyModule_Provide_LazyMapKey.lazyClassKeyName, LibraryViewModel_HiltModules.KeyModule.provide());
       mapBuilder.put(LikedSongsViewModel_HiltModules_KeyModule_Provide_LazyMapKey.lazyClassKeyName, LikedSongsViewModel_HiltModules.KeyModule.provide());
@@ -471,7 +481,7 @@ public final class DaggerPulseApplication_HiltComponents_SingletonC {
 
     Provider<ArtistDetailViewModel> artistDetailViewModelProvider;
 
-    Provider<AudiusCollectionViewModel> audiusCollectionViewModelProvider;
+    Provider<CatalogCollectionViewModel> catalogCollectionViewModelProvider;
 
     Provider<HomeViewModel> homeViewModelProvider;
 
@@ -501,7 +511,7 @@ public final class DaggerPulseApplication_HiltComponents_SingletonC {
     ImmutableMap hiltViewModelMapMapOfClassOfObjectAndProviderOfViewModelBuilder() {
       ImmutableMap.Builder mapBuilder = ImmutableMap.<String, javax.inject.Provider<ViewModel>>builderWithExpectedSize(10);
       mapBuilder.put(ArtistDetailViewModel_HiltModules_BindsModule_Binds_LazyMapKey.lazyClassKeyName, ((Provider) (artistDetailViewModelProvider)));
-      mapBuilder.put(AudiusCollectionViewModel_HiltModules_BindsModule_Binds_LazyMapKey.lazyClassKeyName, ((Provider) (audiusCollectionViewModelProvider)));
+      mapBuilder.put(CatalogCollectionViewModel_HiltModules_BindsModule_Binds_LazyMapKey.lazyClassKeyName, ((Provider) (catalogCollectionViewModelProvider)));
       mapBuilder.put(HomeViewModel_HiltModules_BindsModule_Binds_LazyMapKey.lazyClassKeyName, ((Provider) (homeViewModelProvider)));
       mapBuilder.put(LibraryViewModel_HiltModules_BindsModule_Binds_LazyMapKey.lazyClassKeyName, ((Provider) (libraryViewModelProvider)));
       mapBuilder.put(LikedSongsViewModel_HiltModules_BindsModule_Binds_LazyMapKey.lazyClassKeyName, ((Provider) (likedSongsViewModelProvider)));
@@ -517,7 +527,7 @@ public final class DaggerPulseApplication_HiltComponents_SingletonC {
     private void initialize(final SavedStateHandle savedStateHandleParam,
         final ViewModelLifecycle viewModelLifecycleParam) {
       this.artistDetailViewModelProvider = new SwitchingProvider<>(componentImpl, activityRetainedCImpl, viewModelCImpl, 0);
-      this.audiusCollectionViewModelProvider = new SwitchingProvider<>(componentImpl, activityRetainedCImpl, viewModelCImpl, 1);
+      this.catalogCollectionViewModelProvider = new SwitchingProvider<>(componentImpl, activityRetainedCImpl, viewModelCImpl, 1);
       this.homeViewModelProvider = new SwitchingProvider<>(componentImpl, activityRetainedCImpl, viewModelCImpl, 2);
       this.libraryViewModelProvider = new SwitchingProvider<>(componentImpl, activityRetainedCImpl, viewModelCImpl, 3);
       this.likedSongsViewModelProvider = new SwitchingProvider<>(componentImpl, activityRetainedCImpl, viewModelCImpl, 4);
@@ -562,8 +572,8 @@ public final class DaggerPulseApplication_HiltComponents_SingletonC {
           case 0: // com.pulse.music.ui.detail.ArtistDetailViewModel
           return (T) new ArtistDetailViewModel(viewModelCImpl.savedStateHandle, componentImpl.defaultCatalogRepositoryProvider.get());
 
-          case 1: // com.pulse.music.ui.detail.AudiusCollectionViewModel
-          return (T) new AudiusCollectionViewModel(viewModelCImpl.savedStateHandle, componentImpl.defaultCatalogRepositoryProvider.get());
+          case 1: // com.pulse.music.ui.detail.CatalogCollectionViewModel
+          return (T) new CatalogCollectionViewModel(viewModelCImpl.savedStateHandle, componentImpl.defaultCatalogRepositoryProvider.get());
 
           case 2: // com.pulse.music.ui.home.HomeViewModel
           return (T) new HomeViewModel(componentImpl.defaultCatalogRepositoryProvider.get(), componentImpl.defaultLibraryRepositoryProvider.get());
@@ -578,7 +588,7 @@ public final class DaggerPulseApplication_HiltComponents_SingletonC {
           return (T) new LocalMusicViewModel(componentImpl.defaultLibraryRepositoryProvider.get());
 
           case 6: // com.pulse.music.ui.player.PlayerViewModel
-          return (T) new PlayerViewModel(componentImpl.playbackControllerProvider.get(), componentImpl.defaultLibraryRepositoryProvider.get());
+          return (T) new PlayerViewModel(componentImpl.playbackControllerProvider.get(), componentImpl.defaultLibraryRepositoryProvider.get(), componentImpl.defaultLyricsRepositoryProvider.get(), componentImpl.defaultArtworkEnricherProvider.get());
 
           case 7: // com.pulse.music.ui.detail.RecentlyPlayedViewModel
           return (T) new RecentlyPlayedViewModel(componentImpl.defaultLibraryRepositoryProvider.get());
@@ -670,6 +680,8 @@ public final class DaggerPulseApplication_HiltComponents_SingletonC {
 
     private PulsePlaybackService injectPulsePlaybackService2(PulsePlaybackService instance) {
       PulsePlaybackService_MembersInjector.injectOkHttpClient(instance, componentImpl.provideOkHttpClientProvider.get());
+      PulsePlaybackService_MembersInjector.injectAudioCache(instance, componentImpl.provideAudioCacheProvider.get());
+      PulsePlaybackService_MembersInjector.injectOnlineCatalog(instance, componentImpl.provideOnlineCatalogProvider.get());
       return instance;
     }
   }
@@ -683,19 +695,27 @@ public final class DaggerPulseApplication_HiltComponents_SingletonC {
 
     Provider<Json> provideJsonProvider;
 
-    Provider<Retrofit> provideRetrofitProvider;
-
-    Provider<AudiusApiService> provideAudiusApiServiceProvider;
-
-    Provider<LocalAudioScanner> localAudioScannerProvider;
-
-    Provider<DefaultCatalogRepository> defaultCatalogRepositoryProvider;
+    Provider<OnlineCatalog> provideOnlineCatalogProvider;
 
     Provider<PulseDatabase> provideDatabaseProvider;
 
+    Provider<LocalAudioScanner> localAudioScannerProvider;
+
     Provider<DefaultLibraryRepository> defaultLibraryRepositoryProvider;
 
+    Provider<DefaultCatalogRepository> defaultCatalogRepositoryProvider;
+
     Provider<PlaybackController> playbackControllerProvider;
+
+    Provider<LrclibApiService> provideLrclibApiServiceProvider;
+
+    Provider<DefaultLyricsRepository> defaultLyricsRepositoryProvider;
+
+    Provider<MusicBrainzApiService> provideMusicBrainzApiServiceProvider;
+
+    Provider<DefaultArtworkEnricher> defaultArtworkEnricherProvider;
+
+    Provider<SimpleCache> provideAudioCacheProvider;
 
     ComponentImpl(ApplicationContextModule applicationContextModuleParam) {
       this.applicationContextModule = applicationContextModuleParam;
@@ -715,17 +735,29 @@ public final class DaggerPulseApplication_HiltComponents_SingletonC {
       return DatabaseModule_ProvideHistoryDaoFactory.provideHistoryDao(provideDatabaseProvider.get());
     }
 
+    LyricsDao lyricsDao() {
+      return DatabaseModule_ProvideLyricsDaoFactory.provideLyricsDao(provideDatabaseProvider.get());
+    }
+
+    ArtworkCacheDao artworkCacheDao() {
+      return DatabaseModule_ProvideArtworkCacheDaoFactory.provideArtworkCacheDao(provideDatabaseProvider.get());
+    }
+
     @SuppressWarnings("unchecked")
     private void initialize(final ApplicationContextModule applicationContextModuleParam) {
       this.provideOkHttpClientProvider = DoubleCheck.provider(new SwitchingProvider<OkHttpClient>(componentImpl, 0));
-      this.provideJsonProvider = DoubleCheck.provider(new SwitchingProvider<Json>(componentImpl, 4));
-      this.provideRetrofitProvider = DoubleCheck.provider(new SwitchingProvider<Retrofit>(componentImpl, 3));
-      this.provideAudiusApiServiceProvider = DoubleCheck.provider(new SwitchingProvider<AudiusApiService>(componentImpl, 2));
-      this.localAudioScannerProvider = DoubleCheck.provider(new SwitchingProvider<LocalAudioScanner>(componentImpl, 5));
+      this.provideJsonProvider = DoubleCheck.provider(new SwitchingProvider<Json>(componentImpl, 3));
+      this.provideOnlineCatalogProvider = DoubleCheck.provider(new SwitchingProvider<OnlineCatalog>(componentImpl, 2));
+      this.provideDatabaseProvider = DoubleCheck.provider(new SwitchingProvider<PulseDatabase>(componentImpl, 5));
+      this.localAudioScannerProvider = DoubleCheck.provider(new SwitchingProvider<LocalAudioScanner>(componentImpl, 6));
+      this.defaultLibraryRepositoryProvider = DoubleCheck.provider(new SwitchingProvider<DefaultLibraryRepository>(componentImpl, 4));
       this.defaultCatalogRepositoryProvider = DoubleCheck.provider(new SwitchingProvider<DefaultCatalogRepository>(componentImpl, 1));
-      this.provideDatabaseProvider = DoubleCheck.provider(new SwitchingProvider<PulseDatabase>(componentImpl, 7));
-      this.defaultLibraryRepositoryProvider = DoubleCheck.provider(new SwitchingProvider<DefaultLibraryRepository>(componentImpl, 6));
-      this.playbackControllerProvider = DoubleCheck.provider(new SwitchingProvider<PlaybackController>(componentImpl, 8));
+      this.playbackControllerProvider = DoubleCheck.provider(new SwitchingProvider<PlaybackController>(componentImpl, 7));
+      this.provideLrclibApiServiceProvider = DoubleCheck.provider(new SwitchingProvider<LrclibApiService>(componentImpl, 9));
+      this.defaultLyricsRepositoryProvider = DoubleCheck.provider(new SwitchingProvider<DefaultLyricsRepository>(componentImpl, 8));
+      this.provideMusicBrainzApiServiceProvider = DoubleCheck.provider(new SwitchingProvider<MusicBrainzApiService>(componentImpl, 11));
+      this.defaultArtworkEnricherProvider = DoubleCheck.provider(new SwitchingProvider<DefaultArtworkEnricher>(componentImpl, 10));
+      this.provideAudioCacheProvider = DoubleCheck.provider(new SwitchingProvider<SimpleCache>(componentImpl, 12));
     }
 
     @Override
@@ -771,28 +803,40 @@ public final class DaggerPulseApplication_HiltComponents_SingletonC {
           return (T) NetworkModule_ProvideOkHttpClientFactory.provideOkHttpClient();
 
           case 1: // com.pulse.music.data.repository.DefaultCatalogRepository
-          return (T) new DefaultCatalogRepository(componentImpl.provideAudiusApiServiceProvider.get(), componentImpl.localAudioScannerProvider.get());
+          return (T) new DefaultCatalogRepository(componentImpl.provideOnlineCatalogProvider.get(), componentImpl.defaultLibraryRepositoryProvider.get());
 
-          case 2: // com.pulse.music.data.remote.AudiusApiService
-          return (T) NetworkModule_ProvideAudiusApiServiceFactory.provideAudiusApiService(componentImpl.provideRetrofitProvider.get());
+          case 2: // com.pulse.music.data.catalog.OnlineCatalog
+          return (T) NetworkModule_ProvideOnlineCatalogFactory.provideOnlineCatalog(ApplicationContextModule_ProvideContextFactory.provideContext(componentImpl.applicationContextModule), componentImpl.provideOkHttpClientProvider.get(), componentImpl.provideJsonProvider.get());
 
-          case 3: // retrofit2.Retrofit
-          return (T) NetworkModule_ProvideRetrofitFactory.provideRetrofit(componentImpl.provideOkHttpClientProvider.get(), componentImpl.provideJsonProvider.get());
-
-          case 4: // kotlinx.serialization.json.Json
+          case 3: // kotlinx.serialization.json.Json
           return (T) NetworkModule_ProvideJsonFactory.provideJson();
 
-          case 5: // com.pulse.music.data.local.mediastore.LocalAudioScanner
-          return (T) new LocalAudioScanner(ApplicationContextModule_ProvideContextFactory.provideContext(componentImpl.applicationContextModule));
-
-          case 6: // com.pulse.music.data.repository.DefaultLibraryRepository
+          case 4: // com.pulse.music.data.repository.DefaultLibraryRepository
           return (T) new DefaultLibraryRepository(componentImpl.libraryDao(), componentImpl.playlistDao(), componentImpl.historyDao(), componentImpl.localAudioScannerProvider.get());
 
-          case 7: // com.pulse.music.data.local.db.PulseDatabase
+          case 5: // com.pulse.music.data.local.db.PulseDatabase
           return (T) DatabaseModule_ProvideDatabaseFactory.provideDatabase(ApplicationContextModule_ProvideContextFactory.provideContext(componentImpl.applicationContextModule));
 
-          case 8: // com.pulse.music.playback.PlaybackController
+          case 6: // com.pulse.music.data.local.mediastore.LocalAudioScanner
+          return (T) new LocalAudioScanner(ApplicationContextModule_ProvideContextFactory.provideContext(componentImpl.applicationContextModule));
+
+          case 7: // com.pulse.music.playback.PlaybackController
           return (T) new PlaybackController(ApplicationContextModule_ProvideContextFactory.provideContext(componentImpl.applicationContextModule), componentImpl.defaultLibraryRepositoryProvider.get());
+
+          case 8: // com.pulse.music.data.repository.DefaultLyricsRepository
+          return (T) new DefaultLyricsRepository(componentImpl.provideLrclibApiServiceProvider.get(), componentImpl.lyricsDao());
+
+          case 9: // com.pulse.music.data.remote.LrclibApiService
+          return (T) NetworkModule_ProvideLrclibApiServiceFactory.provideLrclibApiService(componentImpl.provideOkHttpClientProvider.get(), componentImpl.provideJsonProvider.get());
+
+          case 10: // com.pulse.music.data.remote.DefaultArtworkEnricher
+          return (T) new DefaultArtworkEnricher(componentImpl.provideMusicBrainzApiServiceProvider.get(), componentImpl.artworkCacheDao(), componentImpl.libraryDao());
+
+          case 11: // com.pulse.music.data.remote.MusicBrainzApiService
+          return (T) NetworkModule_ProvideMusicBrainzApiServiceFactory.provideMusicBrainzApiService(componentImpl.provideOkHttpClientProvider.get(), componentImpl.provideJsonProvider.get());
+
+          case 12: // androidx.media3.datasource.cache.SimpleCache
+          return (T) NetworkModule_ProvideAudioCacheFactory.provideAudioCache(ApplicationContextModule_ProvideContextFactory.provideContext(componentImpl.applicationContextModule));
 
           default: throw new AssertionError(id);
         }

@@ -6,6 +6,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import com.pulse.music.domain.model.Track
 import com.pulse.music.domain.model.TrackSource
+import com.pulse.music.domain.model.storedStreamUrl
 
 data class TrackMetadataSnapshot(
     val id: String,
@@ -57,10 +58,10 @@ object MediaItemMapper {
         albumId = albumId,
         durationMs = durationMs.coerceAtLeast(0L),
         artworkUrl = artworkUrl,
-        streamUrl = streamUrl,
+        streamUrl = storedStreamUrl(id, streamUrl, TrackSource.fromStored(sourceName)),
         genre = genre,
         playCount = playCount,
-        source = runCatching { TrackSource.valueOf(sourceName) }.getOrDefault(TrackSource.AUDIUS),
+        source = TrackSource.fromStored(sourceName),
     )
 
     fun Track.toMediaItem(): MediaItem {
@@ -110,7 +111,7 @@ object MediaItemMapper {
             streamUrl = resolvedStreamUrl,
             genre = extras?.getString(EXTRA_GENRE),
             playCount = extras?.getLong(EXTRA_PLAY_COUNT, 0L) ?: 0L,
-            sourceName = extras?.getString(EXTRA_SOURCE) ?: TrackSource.AUDIUS.name,
+            sourceName = extras?.getString(EXTRA_SOURCE) ?: TrackSource.UNAVAILABLE.name,
         )
         return snapshot.toTrack()
     }

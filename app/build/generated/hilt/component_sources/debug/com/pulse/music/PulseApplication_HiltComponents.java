@@ -5,7 +5,7 @@ import com.pulse.music.di.NetworkModule;
 import com.pulse.music.di.RepositoryModule;
 import com.pulse.music.playback.PulsePlaybackService_GeneratedInjector;
 import com.pulse.music.ui.detail.ArtistDetailViewModel_HiltModules;
-import com.pulse.music.ui.detail.AudiusCollectionViewModel_HiltModules;
+import com.pulse.music.ui.detail.CatalogCollectionViewModel_HiltModules;
 import com.pulse.music.ui.detail.LikedSongsViewModel_HiltModules;
 import com.pulse.music.ui.detail.LocalMusicViewModel_HiltModules;
 import com.pulse.music.ui.detail.RecentlyPlayedViewModel_HiltModules;
@@ -170,7 +170,7 @@ public final class PulseApplication_HiltComponents {
   @Subcomponent(
       modules = {
           ArtistDetailViewModel_HiltModules.KeyModule.class,
-          AudiusCollectionViewModel_HiltModules.KeyModule.class,
+          CatalogCollectionViewModel_HiltModules.KeyModule.class,
           HiltWrapper_ActivityRetainedComponentManager_LifecycleModule.class,
           HiltWrapper_ActivitySavedStateHandleModule.class,
           HiltWrapper_DefaultViewModelFactories_RetainedActivityModule.class,
@@ -219,7 +219,7 @@ public final class PulseApplication_HiltComponents {
   @Subcomponent(
       modules = {
           ArtistDetailViewModel_HiltModules.BindsModule.class,
-          AudiusCollectionViewModel_HiltModules.BindsModule.class,
+          CatalogCollectionViewModel_HiltModules.BindsModule.class,
           HiltWrapper_HiltViewModelFactory_ViewModelModule.class,
           HomeViewModel_HiltModules.BindsModule.class,
           LibraryViewModel_HiltModules.BindsModule.class,

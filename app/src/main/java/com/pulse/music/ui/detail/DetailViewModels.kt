@@ -9,7 +9,7 @@ import com.pulse.music.data.repository.CatalogRepository
 import com.pulse.music.data.repository.LibraryRepository
 import com.pulse.music.domain.model.Track
 import com.pulse.music.ui.navigation.ArtistDetailRoute
-import com.pulse.music.ui.navigation.AudiusCollectionRoute
+import com.pulse.music.ui.navigation.CatalogCollectionRoute
 import com.pulse.music.ui.navigation.UserPlaylistRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,12 +47,12 @@ data class CollectionUiState(
 )
 
 @HiltViewModel
-class AudiusCollectionViewModel @Inject constructor(
+class CatalogCollectionViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val catalogRepository: CatalogRepository,
 ) : ViewModel() {
 
-    private val route = savedStateHandle.toRoute<AudiusCollectionRoute>()
+    private val route = savedStateHandle.toRoute<CatalogCollectionRoute>()
 
     private val _uiState = MutableStateFlow(
         CollectionUiState(
@@ -75,7 +75,7 @@ class AudiusCollectionViewModel @Inject constructor(
                     val typeLabel = if (details.album.isAlbum) "Album" else "Playlist"
                     _uiState.value = CollectionUiState(
                         title = details.album.title,
-                        subtitle = "$typeLabel • ${details.album.artistName} • ${details.tracks.size} songs",
+                        subtitle = listOf(typeLabel, details.album.artistName, "${details.tracks.size} songs").filter(String::isNotBlank).joinToString(" • "),
                         description = details.album.description,
                         artworkUrl = details.album.artworkUrl,
                         headerStyle = CollectionHeaderStyle.ARTWORK,

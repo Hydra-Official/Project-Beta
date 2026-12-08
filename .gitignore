@@ -1,0 +1,7 @@
+.gradle/
+.kotlin/
+**/build/
+local.properties
+.venv/
+__pycache__/
+*.py[cod]

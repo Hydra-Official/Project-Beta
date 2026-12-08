@@ -39,8 +39,16 @@ public class PulseDatabase_Impl : PulseDatabase() {
     HistoryDao_Impl(this)
   }
 
+  private val _lyricsDao: Lazy<LyricsDao> = lazy {
+    LyricsDao_Impl(this)
+  }
+
+  private val _artworkCacheDao: Lazy<ArtworkCacheDao> = lazy {
+    ArtworkCacheDao_Impl(this)
+  }
+
   protected override fun createOpenDelegate(): RoomOpenDelegate {
-    val _openDelegate: RoomOpenDelegate = object : RoomOpenDelegate(1, "3681897120bcfc7f32a149707b159679", "5c03f36a98d9817e0cb42afaab2339c3") {
+    val _openDelegate: RoomOpenDelegate = object : RoomOpenDelegate(2, "2217c83ed72cfcc5bf830ec688e2446b", "f2db3797e9e01db1173508dc5673777b") {
       public override fun createAllTables(connection: SQLiteConnection) {
         connection.execSQL("CREATE TABLE IF NOT EXISTS `tracks` (`id` TEXT NOT NULL, `title` TEXT NOT NULL, `artistName` TEXT NOT NULL, `artistId` TEXT, `albumTitle` TEXT, `albumId` TEXT, `durationMs` INTEGER NOT NULL, `artworkUrl` TEXT, `streamUrl` TEXT NOT NULL, `genre` TEXT, `playCount` INTEGER NOT NULL, `source` TEXT NOT NULL, PRIMARY KEY(`id`))")
         connection.execSQL("CREATE TABLE IF NOT EXISTS `liked_tracks` (`trackId` TEXT NOT NULL, `likedAt` INTEGER NOT NULL, PRIMARY KEY(`trackId`))")
@@ -49,8 +57,10 @@ public class PulseDatabase_Impl : PulseDatabase() {
         connection.execSQL("CREATE INDEX IF NOT EXISTS `index_playlist_tracks_playlistId` ON `playlist_tracks` (`playlistId`)")
         connection.execSQL("CREATE INDEX IF NOT EXISTS `index_playlist_tracks_trackId` ON `playlist_tracks` (`trackId`)")
         connection.execSQL("CREATE TABLE IF NOT EXISTS `recently_played` (`trackId` TEXT NOT NULL, `playedAt` INTEGER NOT NULL, PRIMARY KEY(`trackId`))")
+        connection.execSQL("CREATE TABLE IF NOT EXISTS `lyrics_cache` (`trackId` TEXT NOT NULL, `syncedLyrics` TEXT, `plainLyrics` TEXT, `isInstrumental` INTEGER NOT NULL, `found` INTEGER NOT NULL, `fetchedAt` INTEGER NOT NULL, PRIMARY KEY(`trackId`))")
+        connection.execSQL("CREATE TABLE IF NOT EXISTS `artwork_cache` (`lookupKey` TEXT NOT NULL, `artworkUrl` TEXT, `fetchedAt` INTEGER NOT NULL, PRIMARY KEY(`lookupKey`))")
         connection.execSQL("CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)")
-        connection.execSQL("INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '3681897120bcfc7f32a149707b159679')")
+        connection.execSQL("INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '2217c83ed72cfcc5bf830ec688e2446b')")
       }
 
       public override fun dropAllTables(connection: SQLiteConnection) {
@@ -59,6 +69,8 @@ public class PulseDatabase_Impl : PulseDatabase() {
         connection.execSQL("DROP TABLE IF EXISTS `playlists`")
         connection.execSQL("DROP TABLE IF EXISTS `playlist_tracks`")
         connection.execSQL("DROP TABLE IF EXISTS `recently_played`")
+        connection.execSQL("DROP TABLE IF EXISTS `lyrics_cache`")
+        connection.execSQL("DROP TABLE IF EXISTS `artwork_cache`")
       }
 
       public override fun onCreate(connection: SQLiteConnection) {
@@ -176,6 +188,43 @@ public class PulseDatabase_Impl : PulseDatabase() {
               | Found:
               |""".trimMargin() + _existingRecentlyPlayed)
         }
+        val _columnsLyricsCache: MutableMap<String, TableInfo.Column> = mutableMapOf()
+        _columnsLyricsCache.put("trackId", TableInfo.Column("trackId", "TEXT", true, 1, null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsLyricsCache.put("syncedLyrics", TableInfo.Column("syncedLyrics", "TEXT", false, 0, null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsLyricsCache.put("plainLyrics", TableInfo.Column("plainLyrics", "TEXT", false, 0, null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsLyricsCache.put("isInstrumental", TableInfo.Column("isInstrumental", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsLyricsCache.put("found", TableInfo.Column("found", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsLyricsCache.put("fetchedAt", TableInfo.Column("fetchedAt", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY))
+        val _foreignKeysLyricsCache: MutableSet<TableInfo.ForeignKey> = mutableSetOf()
+        val _indicesLyricsCache: MutableSet<TableInfo.Index> = mutableSetOf()
+        val _infoLyricsCache: TableInfo = TableInfo("lyrics_cache", _columnsLyricsCache, _foreignKeysLyricsCache, _indicesLyricsCache)
+        val _existingLyricsCache: TableInfo = read(connection, "lyrics_cache")
+        if (!_infoLyricsCache.equals(_existingLyricsCache)) {
+          return RoomOpenDelegate.ValidationResult(false, """
+              |lyrics_cache(com.pulse.music.data.local.db.LyricsEntity).
+              | Expected:
+              |""".trimMargin() + _infoLyricsCache + """
+              |
+              | Found:
+              |""".trimMargin() + _existingLyricsCache)
+        }
+        val _columnsArtworkCache: MutableMap<String, TableInfo.Column> = mutableMapOf()
+        _columnsArtworkCache.put("lookupKey", TableInfo.Column("lookupKey", "TEXT", true, 1, null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsArtworkCache.put("artworkUrl", TableInfo.Column("artworkUrl", "TEXT", false, 0, null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsArtworkCache.put("fetchedAt", TableInfo.Column("fetchedAt", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY))
+        val _foreignKeysArtworkCache: MutableSet<TableInfo.ForeignKey> = mutableSetOf()
+        val _indicesArtworkCache: MutableSet<TableInfo.Index> = mutableSetOf()
+        val _infoArtworkCache: TableInfo = TableInfo("artwork_cache", _columnsArtworkCache, _foreignKeysArtworkCache, _indicesArtworkCache)
+        val _existingArtworkCache: TableInfo = read(connection, "artwork_cache")
+        if (!_infoArtworkCache.equals(_existingArtworkCache)) {
+          return RoomOpenDelegate.ValidationResult(false, """
+              |artwork_cache(com.pulse.music.data.local.db.ArtworkCacheEntity).
+              | Expected:
+              |""".trimMargin() + _infoArtworkCache + """
+              |
+              | Found:
+              |""".trimMargin() + _existingArtworkCache)
+        }
         return RoomOpenDelegate.ValidationResult(true, null)
       }
     }
@@ -185,11 +234,11 @@ public class PulseDatabase_Impl : PulseDatabase() {
   protected override fun createInvalidationTracker(): InvalidationTracker {
     val _shadowTablesMap: MutableMap<String, String> = mutableMapOf()
     val _viewTables: MutableMap<String, Set<String>> = mutableMapOf()
-    return InvalidationTracker(this, _shadowTablesMap, _viewTables, "tracks", "liked_tracks", "playlists", "playlist_tracks", "recently_played")
+    return InvalidationTracker(this, _shadowTablesMap, _viewTables, "tracks", "liked_tracks", "playlists", "playlist_tracks", "recently_played", "lyrics_cache", "artwork_cache")
   }
 
   public override fun clearAllTables() {
-    super.performClear(true, "tracks", "liked_tracks", "playlists", "playlist_tracks", "recently_played")
+    super.performClear(true, "tracks", "liked_tracks", "playlists", "playlist_tracks", "recently_played", "lyrics_cache", "artwork_cache")
   }
 
   protected override fun getRequiredTypeConverterClasses(): Map<KClass<*>, List<KClass<*>>> {
@@ -197,6 +246,8 @@ public class PulseDatabase_Impl : PulseDatabase() {
     _typeConvertersMap.put(LibraryDao::class, LibraryDao_Impl.getRequiredConverters())
     _typeConvertersMap.put(PlaylistDao::class, PlaylistDao_Impl.getRequiredConverters())
     _typeConvertersMap.put(HistoryDao::class, HistoryDao_Impl.getRequiredConverters())
+    _typeConvertersMap.put(LyricsDao::class, LyricsDao_Impl.getRequiredConverters())
+    _typeConvertersMap.put(ArtworkCacheDao::class, ArtworkCacheDao_Impl.getRequiredConverters())
     return _typeConvertersMap
   }
 
@@ -215,4 +266,8 @@ public class PulseDatabase_Impl : PulseDatabase() {
   public override fun playlistDao(): PlaylistDao = _playlistDao.value
 
   public override fun historyDao(): HistoryDao = _historyDao.value
+
+  public override fun lyricsDao(): LyricsDao = _lyricsDao.value
+
+  public override fun artworkCacheDao(): ArtworkCacheDao = _artworkCacheDao.value
 }

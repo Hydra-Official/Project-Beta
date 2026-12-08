@@ -18,41 +18,41 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.pulse.music.data.repository.HomeFeed
 import com.pulse.music.domain.model.Album
 import com.pulse.music.domain.model.PlaybackState
 import com.pulse.music.domain.model.Track
 import com.pulse.music.domain.model.TrackSource
 import com.pulse.music.ui.components.ArtworkImage
+import com.pulse.music.ui.components.BetaProfileBadge
 import com.pulse.music.ui.components.GradientIconTile
+import com.pulse.music.ui.components.LocalBottomChromePadding
 import com.pulse.music.ui.components.PlaylistMosaicArtwork
 import com.pulse.music.ui.components.TrackRow
-import com.pulse.music.ui.components.greetingForCurrentHour
 import com.pulse.music.ui.theme.HistoryGradientEnd
 import com.pulse.music.ui.theme.HistoryGradientStart
 import com.pulse.music.ui.theme.LikedGradientEnd
@@ -66,6 +66,14 @@ import com.pulse.music.ui.theme.PulseTextPrimary
 import com.pulse.music.ui.theme.PulseTextSecondary
 import com.pulse.music.ui.theme.PulseTheme
 
+private data class QuickTileItem(
+    val key: String,
+    val title: String,
+    val onClick: () -> Unit,
+    val leading: @Composable () -> Unit,
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     uiState: HomeUiState,
@@ -83,297 +91,346 @@ fun HomeScreen(
     onOpenUserPlaylist: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LazyColumn(
+    val bottomPadding = LocalBottomChromePadding.current + 16.dp
+
+    // Build Spotify-style 2-column quick access items (up to 6 tiles)
+    val quickTiles = buildList {
+        add(
+            QuickTileItem(
+                key = "liked",
+                title = "Liked Songs",
+                onClick = onOpenLikedSongs,
+                leading = {
+                    GradientIconTile(
+                        icon = Icons.Rounded.Favorite,
+                        startColor = LikedGradientStart,
+                        endColor = LikedGradientEnd,
+                        contentDescription = null,
+                        modifier = Modifier.size(56.dp),
+                        shape = RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp),
+                        iconSize = 24.dp,
+                    )
+                },
+            ),
+        )
+        add(
+            QuickTileItem(
+                key = "local",
+                title = "On This Device",
+                onClick = onOpenLocalMusic,
+                leading = {
+                    GradientIconTile(
+                        icon = Icons.Rounded.Headphones,
+                        startColor = LocalGradientStart,
+                        endColor = LocalGradientEnd,
+                        contentDescription = null,
+                        modifier = Modifier.size(56.dp),
+                        shape = RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp),
+                        iconSize = 24.dp,
+                    )
+                },
+            ),
+        )
+        if (uiState.recentlyPlayed.isNotEmpty()) {
+            add(
+                QuickTileItem(
+                    key = "recent",
+                    title = "Recently Played",
+                    onClick = onOpenRecentlyPlayed,
+                    leading = {
+                        GradientIconTile(
+                            icon = Icons.Rounded.History,
+                            startColor = HistoryGradientStart,
+                            endColor = HistoryGradientEnd,
+                            contentDescription = null,
+                            modifier = Modifier.size(56.dp),
+                            shape = RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp),
+                            iconSize = 24.dp,
+                        )
+                    },
+                ),
+            )
+        }
+        uiState.userPlaylists.take(3).forEach { playlist ->
+            if (size < 6) {
+                add(
+                    QuickTileItem(
+                        key = "pl_${playlist.id}",
+                        title = playlist.name,
+                        onClick = { onOpenUserPlaylist(playlist.id) },
+                        leading = {
+                            PlaylistMosaicArtwork(
+                                urls = playlist.coverArtworkUrls,
+                                contentDescription = null,
+                                modifier = Modifier.size(56.dp),
+                                shape = RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp),
+                            )
+                        },
+                    ),
+                )
+            }
+        }
+        // Fill remaining slots up to 4 tiles with top trending albums for balanced Spotify 2x2/2x3 grid
+        if (size < 4) {
+            uiState.feed.trendingAlbums.take(4 - size).forEach { album ->
+                add(
+                    QuickTileItem(
+                        key = "qa_alb_${album.id}",
+                        title = album.title,
+                        onClick = { onOpenAlbum(album) },
+                        leading = {
+                            ArtworkImage(
+                                url = album.artworkUrl,
+                                contentDescription = null,
+                                modifier = Modifier.size(56.dp),
+                                shape = RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp),
+                                iconSize = 22.dp,
+                            )
+                        },
+                    ),
+                )
+            }
+        }
+    }
+
+    PullToRefreshBox(
+        isRefreshing = uiState.isLoading && uiState.feed.trendingTracks.isNotEmpty(),
+        onRefresh = onRefresh,
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(Color(0xFF1A3324), PulseBackground, PulseBackground),
-                    startY = 0f,
-                    endY = 720f,
-                ),
-            ),
-        contentPadding = PaddingValues(bottom = 24.dp),
+            .background(PulseBackground),
     ) {
-        // Header + Greeting
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = greetingForCurrentHour(),
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = PulseTextPrimary,
-                )
-                IconButton(onClick = onRefresh) {
-                    Icon(
-                        imageVector = Icons.Rounded.Refresh,
-                        contentDescription = "Refresh catalog",
-                        tint = PulseTextSecondary,
-                    )
-                }
-            }
-        }
-
-        // Genre filter pills
-        item {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(bottom = 14.dp),
-            ) {
-                items(HomeViewModel.GENRES) { genre ->
-                    val selected = uiState.selectedGenre == genre
-                    FilterChip(
-                        selected = selected,
-                        onClick = { onSelectGenre(genre) },
-                        label = { Text(genre, style = MaterialTheme.typography.labelLarge) },
-                        shape = RoundedCornerShape(100.dp),
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = PulseGreen,
-                            selectedLabelColor = Color.Black,
-                            containerColor = PulseSurfaceElevated,
-                            labelColor = PulseTextPrimary,
-                        ),
-                        border = null,
-                    )
-                }
-            }
-        }
-
-        // Spotify-style 2-column quick access grid
-        item {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = bottomPadding),
+        ) {
+            // Exact Spotify top row: Circular Avatar + Pill Filter Chips
+            item {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(top = 12.dp, bottom = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    QuickAccessTile(
-                        title = "Liked Songs",
-                        onClick = onOpenLikedSongs,
-                        modifier = Modifier.weight(1f),
-                        leading = {
-                            GradientIconTile(
-                                icon = Icons.Rounded.Favorite,
-                                startColor = LikedGradientStart,
-                                endColor = LikedGradientEnd,
-                                contentDescription = null,
-                                modifier = Modifier.size(54.dp),
-                                shape = RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp),
-                                iconSize = 24.dp,
-                            )
-                        },
+                    Spacer(modifier = Modifier.width(16.dp))
+                    BetaProfileBadge(
+                        size = 32.dp,
+                        onClick = onRefresh,
                     )
-                    QuickAccessTile(
-                        title = "On This Device",
-                        onClick = onOpenLocalMusic,
-                        modifier = Modifier.weight(1f),
-                        leading = {
-                            GradientIconTile(
-                                icon = Icons.Rounded.Headphones,
-                                startColor = LocalGradientStart,
-                                endColor = LocalGradientEnd,
-                                contentDescription = null,
-                                modifier = Modifier.size(54.dp),
-                                shape = RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp),
-                                iconSize = 24.dp,
-                            )
-                        },
-                    )
-                }
-
-                val firstPlaylist = uiState.userPlaylists.firstOrNull()
-                if (firstPlaylist != null || uiState.recentlyPlayed.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
+                    LazyRow(
+                        contentPadding = PaddingValues(start = 10.dp, end = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        QuickAccessTile(
-                            title = "Recently Played",
-                            onClick = onOpenRecentlyPlayed,
-                            modifier = Modifier.weight(1f),
-                            leading = {
-                                GradientIconTile(
-                                    icon = Icons.Rounded.History,
-                                    startColor = HistoryGradientStart,
-                                    endColor = HistoryGradientEnd,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(54.dp),
-                                    shape = RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp),
-                                    iconSize = 24.dp,
-                                )
-                            },
-                        )
-                        if (firstPlaylist != null) {
-                            QuickAccessTile(
-                                title = firstPlaylist.name,
-                                onClick = { onOpenUserPlaylist(firstPlaylist.id) },
-                                modifier = Modifier.weight(1f),
-                                leading = {
-                                    PlaylistMosaicArtwork(
-                                        urls = firstPlaylist.coverArtworkUrls,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(54.dp),
-                                        shape = RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp),
-                                    )
-                                },
+                        items(HomeViewModel.GENRES) { genre ->
+                            val selected = uiState.selectedGenre == genre
+                            SpotifyPillChip(
+                                label = genre,
+                                selected = selected,
+                                onClick = { onSelectGenre(genre) },
                             )
-                        } else {
-                            Spacer(modifier = Modifier.weight(1f))
                         }
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(22.dp))
-        }
 
-        // Recently Played carousel
-        if (uiState.recentlyPlayed.isNotEmpty()) {
+            // Spotify 2-column quick access grid (56dp height, 4dp corners, 8dp spacing)
             item {
-                SectionHeader(title = "Jump back in")
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    items(uiState.recentlyPlayed, key = { "recent_${it.id}" }) { track ->
-                        SquareMediaCard(
-                            title = track.title,
-                            subtitle = track.artistName,
-                            artworkUrl = track.artworkUrl,
-                            onClick = { onPlayTrack(track, uiState.recentlyPlayed) },
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(24.dp))
-            }
-        }
-
-        // Loading / Error Banner
-        if (uiState.isLoading && uiState.feed.trendingTracks.isEmpty()) {
-            item {
-                Box(
+                val rows = quickTiles.chunked(2)
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 48.dp),
-                    contentAlignment = Alignment.Center,
+                        .padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    CircularProgressIndicator(color = PulseGreen)
-                }
-            }
-        } else if (uiState.errorMessage != null && uiState.feed.trendingTracks.isEmpty()) {
-            item {
-                Surface(
-                    color = PulseSurfaceElevated,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(20.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Text(
-                            text = "Offline or unable to reach Audius",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = PulseTextPrimary,
-                        )
-                        Text(
-                            text = "Your Liked Songs, Playlists, and Local Device music are still ready to play.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = PulseTextSecondary,
-                        )
-                        Button(
-                            onClick = onRefresh,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = PulseGreen,
-                                contentColor = Color.Black,
-                            ),
+                    rows.forEach { pair ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Text("Retry")
+                            pair.forEach { tile ->
+                                QuickAccessTile(
+                                    title = tile.title,
+                                    onClick = tile.onClick,
+                                    leading = tile.leading,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            if (pair.size == 1) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+            }
+
+            // Jump back in carousel
+            if (uiState.recentlyPlayed.isNotEmpty()) {
+                item {
+                    SectionHeader(title = "Jump back in")
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        items(uiState.recentlyPlayed, key = { "recent_${it.id}" }) { track ->
+                            SquareMediaCard(
+                                title = track.title,
+                                subtitle = track.artistName,
+                                artworkUrl = track.artworkUrl,
+                                onClick = { onPlayTrack(track, uiState.recentlyPlayed) },
+                            )
                         }
                     }
                 }
             }
-        }
 
-        // Trending Albums carousel
-        if (uiState.feed.trendingAlbums.isNotEmpty()) {
-            item {
-                SectionHeader(title = "Trending albums")
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    items(uiState.feed.trendingAlbums, key = { "album_${it.id}" }) { album ->
-                        SquareMediaCard(
-                            title = album.title,
-                            subtitle = album.artistName,
-                            artworkUrl = album.artworkUrl,
-                            onClick = { onOpenAlbum(album) },
-                        )
+            // Loading / Error Banner
+            if (uiState.isLoading && uiState.feed.trendingTracks.isEmpty()) {
+                item {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 56.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(color = PulseGreen, strokeWidth = 3.dp)
                     }
                 }
-                Spacer(modifier = Modifier.height(24.dp))
-            }
-        }
-
-        // Featured Playlists carousel
-        if (uiState.feed.featuredPlaylists.isNotEmpty()) {
-            item {
-                SectionHeader(title = "Featured playlists")
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    items(uiState.feed.featuredPlaylists, key = { "playlist_${it.id}" }) { playlist ->
-                        SquareMediaCard(
-                            title = playlist.title,
-                            subtitle = "By ${playlist.artistName}",
-                            artworkUrl = playlist.artworkUrl,
-                            onClick = { onOpenAlbum(playlist) },
-                        )
+            } else if (uiState.errorMessage != null && uiState.feed.trendingTracks.isEmpty()) {
+                item {
+                    Surface(
+                        color = PulseSurfaceElevated,
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 16.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text(
+                                text = "Offline or unable to reach catalog",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = PulseTextPrimary,
+                            )
+                            Text(
+                                text = "Your Liked Songs, Playlists, and Local Device music are still ready to play.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = PulseTextSecondary,
+                            )
+                            Button(
+                                onClick = onRefresh,
+                                shape = CircleShape,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color.White,
+                                    contentColor = Color.Black,
+                                ),
+                            ) {
+                                Text("Try again", fontWeight = FontWeight.Bold)
+                            }
+                        }
                     }
                 }
-                Spacer(modifier = Modifier.height(24.dp))
+            }
+
+            // Trending Albums carousel
+            if (uiState.feed.trendingAlbums.isNotEmpty()) {
+                item {
+                    SectionHeader(title = "Trending albums")
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        items(uiState.feed.trendingAlbums, key = { "album_${it.id}" }) { album ->
+                            SquareMediaCard(
+                                title = album.title,
+                                subtitle = album.artistName,
+                                artworkUrl = album.artworkUrl,
+                                onClick = { onOpenAlbum(album) },
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Featured Playlists carousel
+            if (uiState.feed.featuredPlaylists.isNotEmpty()) {
+                item {
+                    SectionHeader(title = "Featured playlists")
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        items(uiState.feed.featuredPlaylists, key = { "playlist_${it.id}" }) { playlist ->
+                            SquareMediaCard(
+                                title = playlist.title,
+                                subtitle = "By ${playlist.artistName}",
+                                artworkUrl = playlist.artworkUrl,
+                                onClick = { onOpenAlbum(playlist) },
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Trending Tracks list
+            if (uiState.feed.trendingTracks.isNotEmpty()) {
+                item {
+                    val heading = if (uiState.selectedGenre == "All") {
+                        "Trending now"
+                    } else {
+                        "Trending in ${uiState.selectedGenre}"
+                    }
+                    SectionHeader(title = heading)
+                }
+                items(
+                    items = uiState.feed.trendingTracks.take(15),
+                    key = { "trending_${it.id}" },
+                ) { track ->
+                    TrackRow(
+                        track = track,
+                        isCurrentTrack = playbackState.currentTrack?.id == track.id,
+                        isPlaying = playbackState.isPlaying,
+                        isLiked = track.id in likedTrackIds,
+                        onClick = { onPlayTrack(track, uiState.feed.trendingTracks) },
+                        onToggleLike = { onToggleLike(track) },
+                        onMoreClick = { onMoreTrack(track) },
+                    )
+                }
             }
         }
+    }
+}
 
-        // Trending Tracks list
-        if (uiState.feed.trendingTracks.isNotEmpty()) {
-            item {
-                val heading = if (uiState.selectedGenre == "All") {
-                    "Trending now"
-                } else {
-                    "Trending in ${uiState.selectedGenre}"
-                }
-                SectionHeader(title = heading)
-            }
-            items(
-                items = uiState.feed.trendingTracks.take(15),
-                key = { "trending_${it.id}" },
-            ) { track ->
-                TrackRow(
-                    track = track,
-                    isCurrentTrack = playbackState.currentTrack?.id == track.id,
-                    isPlaying = playbackState.isPlaying,
-                    isLiked = track.id in likedTrackIds,
-                    onClick = { onPlayTrack(track, uiState.feed.trendingTracks) },
-                    onToggleLike = { onToggleLike(track) },
-                    onMoreClick = { onMoreTrack(track) },
-                )
-            }
+@Composable
+fun SpotifyPillChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = if (selected) PulseGreen else Color(0xFF2A2A2A),
+        modifier = modifier.height(32.dp),
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontSize = 13.sp,
+                    fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                ),
+                color = if (selected) Color.Black else PulseTextPrimary,
+                maxLines = 1,
+            )
         }
     }
 }
@@ -384,7 +441,7 @@ private fun SectionHeader(title: String) {
         text = title,
         style = MaterialTheme.typography.titleLarge,
         color = PulseTextPrimary,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 12.dp),
     )
 }
 
@@ -397,8 +454,8 @@ private fun QuickAccessTile(
 ) {
     Row(
         modifier = modifier
-            .height(54.dp)
-            .clip(RoundedCornerShape(6.dp))
+            .height(56.dp)
+            .clip(RoundedCornerShape(4.dp))
             .background(PulseSurfaceElevated)
             .clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
@@ -406,7 +463,7 @@ private fun QuickAccessTile(
         leading()
         Text(
             text = title,
-            style = MaterialTheme.typography.titleSmall,
+            style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp),
             color = PulseTextPrimary,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -425,29 +482,33 @@ fun SquareMediaCard(
 ) {
     Column(
         modifier = modifier
-            .width(146.dp)
+            .width(152.dp)
             .clickable(onClick = onClick),
     ) {
         ArtworkImage(
             url = artworkUrl,
             contentDescription = title,
-            modifier = Modifier.size(146.dp),
-            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.size(152.dp),
+            shape = RoundedCornerShape(4.dp),
             iconSize = 44.dp,
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = title,
-            style = MaterialTheme.typography.titleSmall,
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.SemiBold,
+            ),
             color = PulseTextPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = subtitle,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.5.sp),
             color = PulseTextSecondary,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
     }
@@ -462,7 +523,7 @@ private fun HomeScreenPreview() {
         artistName = "Luma",
         durationMs = 204_000L,
         streamUrl = "",
-        source = TrackSource.AUDIUS,
+        source = TrackSource.ONLINE,
     )
     PulseTheme {
         HomeScreen(

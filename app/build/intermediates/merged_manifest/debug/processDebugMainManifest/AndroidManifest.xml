@@ -33,6 +33,7 @@
         android:extractNativeLibs="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:networkSecurityConfig="@xml/debug_network_security_config"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Pulse"
@@ -57,8 +58,7 @@
             <intent-filter>
                 <action android:name="androidx.media3.session.MediaSessionService" />
             </intent-filter>
-        </service>
-        <!-- TODO: b/510644544 - Remove this workaround once minSdk is 38 -->
+        </service> <!-- TODO: b/510644544 - Remove this workaround once minSdk is 38 -->
         <activity
             android:name="androidx.media3.session.BluetoothValidationActivity"
             android:excludeFromRecents="true"

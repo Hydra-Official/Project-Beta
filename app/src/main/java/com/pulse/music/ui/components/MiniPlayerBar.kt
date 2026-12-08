@@ -1,5 +1,7 @@
 package com.pulse.music.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,30 +16,36 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.pulse.music.domain.model.PlaybackState
+import com.pulse.music.domain.model.TrackSource
 import com.pulse.music.ui.theme.PulseGreen
 import com.pulse.music.ui.theme.PulseMiniPlayerSurface
 import com.pulse.music.ui.theme.PulseTextPrimary
 import com.pulse.music.ui.theme.PulseTextSecondary
+import com.pulse.music.ui.theme.rememberArtworkAccentColor
+import com.pulse.music.ui.theme.toMiniPlayerTint
 
 @Composable
 fun MiniPlayerBar(
@@ -48,6 +56,7 @@ fun MiniPlayerBar(
     onSkipNext: () -> Unit,
     onToggleLike: () -> Unit,
     modifier: Modifier = Modifier,
+    fallbackArtworkUrl: String? = null,
 ) {
     val track = playbackState.currentTrack ?: return
     val progress = if (playbackState.durationMs > 0L) {
@@ -56,74 +65,109 @@ fun MiniPlayerBar(
         0f
     }
 
+    val rawAccent by rememberArtworkAccentColor(
+        artworkUrl = track.artworkUrl ?: fallbackArtworkUrl,
+        defaultColor = PulseMiniPlayerSurface,
+    )
+    val containerColor by animateColorAsState(
+        targetValue = rawAccent.toMiniPlayerTint(),
+        animationSpec = tween(durationMillis = 350),
+        label = "miniPlayerBg",
+    )
+
+    val sourceLabel = when (track.source) {
+        TrackSource.LOCAL -> "On This Device"
+        TrackSource.ONLINE -> "Beta Stream"
+        TrackSource.UNAVAILABLE -> "Unavailable"
+    }
+
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 4.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .padding(horizontal = 8.dp)
+            .height(56.dp)
+            .clip(RoundedCornerShape(6.dp))
             .clickable(onClick = onClick),
-        color = PulseMiniPlayerSurface,
-        tonalElevation = 6.dp,
-        shadowElevation = 8.dp,
+        color = containerColor,
+        tonalElevation = 0.dp,
+        shadowElevation = 6.dp,
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Box(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 10.dp, end = 6.dp, top = 8.dp, bottom = 6.dp),
+                    .align(Alignment.Center)
+                    .padding(start = 8.dp, end = 6.dp, bottom = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ArtworkImage(
                     url = track.artworkUrl,
+                    fallbackUrl = fallbackArtworkUrl,
                     contentDescription = track.title,
-                    modifier = Modifier.size(44.dp),
-                    shape = RoundedCornerShape(6.dp),
-                    iconSize = 20.dp,
+                    modifier = Modifier.size(40.dp),
+                    shape = RoundedCornerShape(4.dp),
+                    iconSize = 18.dp,
                 )
 
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(10.dp))
 
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(1.dp),
                 ) {
                     Text(
-                        text = track.title,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = PulseTextPrimary,
+                        text = buildAnnotatedString {
+                            withStyle(SpanStyle(color = PulseTextPrimary, fontWeight = FontWeight.Bold)) {
+                                append(track.title)
+                            }
+                            withStyle(SpanStyle(color = PulseTextSecondary, fontWeight = FontWeight.Normal)) {
+                                append(" • ")
+                                append(track.artistName)
+                            }
+                        },
+                        style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.5.sp),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Text(
-                        text = track.artistName,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = PulseTextSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Headphones,
+                            contentDescription = null,
+                            tint = PulseGreen,
+                            modifier = Modifier.size(12.dp),
+                        )
+                        Text(
+                            text = sourceLabel,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                            color = PulseGreen,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
 
-                IconButton(
+                SpotifyLikeButton(
+                    isLiked = isLiked,
                     onClick = onToggleLike,
-                    modifier = Modifier.size(38.dp),
-                ) {
-                    Icon(
-                        imageVector = if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                        contentDescription = if (isLiked) "Unlike" else "Like",
-                        tint = if (isLiked) PulseGreen else PulseTextSecondary,
-                        modifier = Modifier.size(21.dp),
-                    )
-                }
+                    iconSize = 22.dp,
+                    unlikedTint = Color.White,
+                )
 
                 IconButton(
                     onClick = onTogglePlayPause,
-                    modifier = Modifier.size(40.dp),
+                    modifier = Modifier.size(38.dp),
                 ) {
                     if (playbackState.isBuffering) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(20.dp),
                             strokeWidth = 2.dp,
-                            color = PulseGreen,
+                            color = Color.White,
                         )
                     } else {
                         Icon(
@@ -134,37 +178,25 @@ fun MiniPlayerBar(
                         )
                     }
                 }
-
-                IconButton(
-                    onClick = onSkipNext,
-                    modifier = Modifier.size(36.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.SkipNext,
-                        contentDescription = "Next track",
-                        tint = PulseTextSecondary,
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
             }
 
+            // Edge-to-edge ultra-thin white progress line along bottom edge
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 10.dp)
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = 8.dp)
                     .height(2.dp)
-                    .background(Color.White.copy(alpha = 0.14f)),
+                    .clip(RoundedCornerShape(1.dp))
+                    .background(Color.White.copy(alpha = 0.22f)),
             ) {
-                LinearProgressIndicator(
-                    progress = { progress },
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(2.dp),
-                    color = PulseGreen,
-                    trackColor = Color.Transparent,
+                        .fillMaxWidth(progress)
+                        .height(2.dp)
+                        .background(Color.White),
                 )
             }
-            Spacer(modifier = Modifier.height(2.dp))
         }
     }
 }

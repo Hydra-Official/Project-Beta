@@ -48,7 +48,7 @@ import androidx.compose.ui.unit.dp
 import com.pulse.music.domain.model.Track
 import com.pulse.music.domain.model.UserPlaylist
 import com.pulse.music.ui.theme.PulseError
-import com.pulse.music.ui.theme.PulseGreen
+import com.pulse.music.ui.theme.PulseAccent
 import com.pulse.music.ui.theme.PulseOutline
 import com.pulse.music.ui.theme.PulseSurface
 import com.pulse.music.ui.theme.PulseTextPrimary
@@ -97,7 +97,7 @@ fun CreatePlaylistDialog(
                 },
                 enabled = name.isNotBlank(),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = PulseGreen,
+                    containerColor = PulseAccent,
                     contentColor = Color.Black,
                 ),
             ) {
@@ -173,7 +173,7 @@ fun TrackActionsSheet(
             SheetActionItem(
                 icon = if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                 label = if (isLiked) "Remove from Liked Songs" else "Save to Liked Songs",
-                tint = if (isLiked) PulseGreen else PulseTextPrimary,
+                tint = if (isLiked) PulseAccent else PulseTextPrimary,
                 onClick = {
                     onToggleLike()
                     onDismiss()
@@ -267,7 +267,7 @@ fun AddToPlaylistSheet(
             SheetActionItem(
                 icon = Icons.Rounded.Add,
                 label = "Create new playlist",
-                tint = PulseGreen,
+                tint = PulseAccent,
                 onClick = onCreateNewPlaylist,
             )
 

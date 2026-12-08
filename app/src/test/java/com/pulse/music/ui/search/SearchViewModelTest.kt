@@ -1,6 +1,7 @@
 package com.pulse.music.ui.search
 
 import app.cash.turbine.test
+import com.pulse.music.data.local.SearchHistory
 import com.pulse.music.data.repository.ArtistDetails
 import com.pulse.music.data.repository.CatalogRepository
 import com.pulse.music.data.repository.CollectionDetails
@@ -10,6 +11,7 @@ import com.pulse.music.domain.model.Track
 import com.pulse.music.domain.model.TrackSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -39,9 +41,10 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun `debounces search queries and updates filter and clear state`() = runTest(testDispatcher) {
+    fun `debounces search and only adds the completed query to history`() = runTest(testDispatcher) {
         val fakeRepo = FakeCatalogRepository()
-        val viewModel = SearchViewModel(fakeRepo)
+        val history = FakeSearchHistory()
+        val viewModel = SearchViewModel(fakeRepo, history)
 
         viewModel.uiState.test {
             val initial = awaitItem()
@@ -58,6 +61,7 @@ class SearchViewModelTest {
             assertFalse(finalState.isSearching)
             assertEquals(1, finalState.results.tracks.size)
             assertEquals(listOf("lofi"), fakeRepo.recordedQueries)
+            assertEquals(listOf("lofi"), finalState.recentQueries)
 
             viewModel.selectFilter(SearchFilter.TRACKS)
             advanceUntilIdle()
@@ -68,8 +72,25 @@ class SearchViewModelTest {
             val cleared = expectMostRecentItem()
             assertEquals("", cleared.query)
             assertTrue(cleared.results.tracks.isEmpty())
+            assertEquals(listOf("lofi"), cleared.recentQueries)
+
+            viewModel.removeRecentQuery("lofi")
+            advanceUntilIdle()
+            assertTrue(expectMostRecentItem().recentQueries.isEmpty())
 
             cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    private class FakeSearchHistory : SearchHistory {
+        override val queries = MutableStateFlow<List<String>>(emptyList())
+
+        override fun record(query: String) {
+            queries.value = listOf(query) + queries.value
+        }
+
+        override fun remove(query: String) {
+            queries.value = queries.value - query
         }
     }
 
@@ -83,20 +104,22 @@ class SearchViewModelTest {
             return SearchResults(
                 tracks = listOf(
                     Track(
-                        id = "audius:lofi1",
+                        id = "youtube-music:abc123DEF45",
                         title = "Rainy Window $query",
                         artistName = "Chillhop Lab",
-                        streamUrl = "https://api.audius.co/v1/tracks/lofi1/stream",
-                        source = TrackSource.AUDIUS,
+                        streamUrl = "pulsemusic://catalog/abc123DEF45",
+                        source = TrackSource.ONLINE,
                     ),
                 ),
             )
         }
 
-        override suspend fun getCollectionDetails(collectionId: String): Result<CollectionDetails> =
-            Result.failure(UnsupportedOperationException())
+        override suspend fun getCollectionDetails(
+            collectionId: String,
+        ): Result<CollectionDetails> = Result.failure(UnsupportedOperationException())
 
-        override suspend fun getArtistDetails(artistId: String): Result<ArtistDetails> =
-            Result.failure(UnsupportedOperationException())
+        override suspend fun getArtistDetails(
+            artistId: String,
+        ): Result<ArtistDetails> = Result.failure(UnsupportedOperationException())
     }
 }

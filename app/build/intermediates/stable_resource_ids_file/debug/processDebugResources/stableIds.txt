@@ -250,6 +250,7 @@ com.pulse.music:attr/fontVariationSettings = 0x7f03001f
 com.pulse.music:id/action_image = 0x7f070024
 com.pulse.music:attr/mc3_tertiary_80 = 0x7f03008a
 com.pulse.music:id/accessibility_custom_action_31 = 0x7f07001a
+com.pulse.music:xml/debug_network_security_config = 0x7f0e0000
 com.pulse.music:drawable/media3_icon_star_unfilled = 0x7f060047
 com.pulse.music:drawable/media3_icon_star_filled = 0x7f060046
 com.pulse.music:drawable/media3_icon_skip_forward_5 = 0x7f060045

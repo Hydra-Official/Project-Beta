@@ -2,28 +2,29 @@ package com.pulse.music.ui.search
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pulse.music.data.local.SearchHistory
 import com.pulse.music.data.repository.CatalogRepository
 import com.pulse.music.data.repository.SearchResults
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
 enum class SearchFilter(val label: String) {
     ALL("All"),
     TRACKS("Tracks"),
+    LOCAL("On Device"),
     ARTISTS("Artists"),
     ALBUMS("Albums & Playlists"),
-    LOCAL("On Device"),
 }
 
 data class SearchUiState(
@@ -31,49 +32,51 @@ data class SearchUiState(
     val selectedFilter: SearchFilter = SearchFilter.ALL,
     val isSearching: Boolean = false,
     val results: SearchResults = SearchResults(),
+    val recentQueries: List<String> = emptyList(),
 )
 
-@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class SearchViewModel @Inject constructor(
     private val catalogRepository: CatalogRepository,
+    private val searchHistory: SearchHistory,
 ) : ViewModel() {
 
     private val queryFlow = MutableStateFlow("")
     private val filterFlow = MutableStateFlow(SearchFilter.ALL)
 
-    private val searchOutputFlow = queryFlow
-        .debounce(350L)
+    private val searchOutput = queryFlow
+        .map(String::trim)
         .distinctUntilChanged()
-        .flatMapLatest { rawQuery ->
-            val trimmed = rawQuery.trim()
-            if (trimmed.isEmpty()) {
-                flow { emit(SearchExecution(isSearching = false, results = SearchResults())) }
-            } else {
-                flow {
-                    emit(SearchExecution(isSearching = true, results = SearchResults()))
-                    val result = catalogRepository.search(trimmed)
-                    emit(SearchExecution(isSearching = false, results = result))
+        .flatMapLatest { query ->
+            flow {
+                if (query.isEmpty()) {
+                    emit(SearchExecution(query))
+                } else {
+                    emit(SearchExecution(
+                        query = query,
+                        isSearching = true,
+                        results = SearchResults(localTracks = catalogRepository.searchLocal(query)),
+                    ))
+                    delay(300L)
+                    val results = catalogRepository.search(query)
+                    if (query == queryFlow.value.trim()) searchHistory.record(query)
+                    emit(SearchExecution(query, results = results))
                 }
             }
         }
 
-    val uiState: StateFlow<SearchUiState> = combine(
-        queryFlow,
-        filterFlow,
-        searchOutputFlow,
-    ) { query, filter, output ->
-        SearchUiState(
-            query = query,
-            selectedFilter = filter,
-            isSearching = output.isSearching && query.isNotBlank(),
-            results = if (query.isBlank()) SearchResults() else output.results,
-        )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = SearchUiState(),
-    )
+    val uiState: StateFlow<SearchUiState> =
+        combine(queryFlow, filterFlow, searchOutput, searchHistory.queries) { query, filter, output, recentQueries ->
+            val current = output.takeIf { it.query == query.trim() }
+            SearchUiState(
+                query = query,
+                selectedFilter = filter,
+                isSearching = query.isNotBlank() && (current?.isSearching ?: true),
+                results = current?.results ?: SearchResults(),
+                recentQueries = recentQueries,
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState())
 
     fun onQueryChange(newQuery: String) {
         queryFlow.value = newQuery
@@ -87,9 +90,14 @@ class SearchViewModel @Inject constructor(
         queryFlow.value = ""
     }
 
+    fun removeRecentQuery(query: String) {
+        searchHistory.remove(query)
+    }
+
     private data class SearchExecution(
-        val isSearching: Boolean,
-        val results: SearchResults,
+        val query: String,
+        val isSearching: Boolean = false,
+        val results: SearchResults = SearchResults(),
     )
 
     companion object {

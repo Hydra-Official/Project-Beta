@@ -34,6 +34,7 @@ interface LibraryRepository {
     fun observePlaylist(playlistId: Long): Flow<UserPlaylist?>
     fun observePlaylistTracks(playlistId: Long): Flow<List<Track>>
     suspend fun createPlaylist(name: String, description: String = ""): Long
+    suspend fun createPlaylistWithTracks(name: String, tracks: List<Track>): Long
     suspend fun renamePlaylist(playlistId: Long, name: String, description: String = "")
     suspend fun deletePlaylist(playlistId: Long)
     suspend fun addTrackToPlaylist(playlistId: Long, track: Track)
@@ -124,14 +125,19 @@ class DefaultLibraryRepository @Inject constructor(
         playlistDao.observeTracksForPlaylist(playlistId).map { rows -> rows.map { it.toDomain() } }
 
     override suspend fun createPlaylist(name: String, description: String): Long {
+        return playlistDao.insertPlaylist(newPlaylist(name, description))
+    }
+
+    override suspend fun createPlaylistWithTracks(name: String, tracks: List<Track>): Long =
+        playlistDao.insertPlaylistWithTracks(newPlaylist(name, ""), tracks.distinctBy(Track::id).map(Track::toEntity))
+
+    private fun newPlaylist(name: String, description: String): PlaylistEntity {
         val now = System.currentTimeMillis()
-        return playlistDao.insertPlaylist(
-            PlaylistEntity(
-                name = name.trim().ifEmpty { "My Playlist" },
-                description = description.trim(),
-                createdAt = now,
-                updatedAt = now,
-            ),
+        return PlaylistEntity(
+            name = name.trim().ifEmpty { "My Playlist" },
+            description = description.trim(),
+            createdAt = now,
+            updatedAt = now,
         )
     }
 

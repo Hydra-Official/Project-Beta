@@ -4,15 +4,17 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface LibraryDao {
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertTrack(track: TrackEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertTracks(tracks: List<TrackEntity>)
 
     @Query("SELECT trackId FROM liked_tracks")
@@ -35,6 +37,9 @@ interface LibraryDao {
 
     @Query("DELETE FROM liked_tracks WHERE trackId = :trackId")
     suspend fun deleteLiked(trackId: String)
+
+    @Query("UPDATE tracks SET artworkUrl = :artworkUrl WHERE id = :trackId AND (artworkUrl IS NULL OR artworkUrl = '')")
+    suspend fun updateArtworkIfMissing(trackId: String, artworkUrl: String)
 }
 
 @Dao
@@ -68,6 +73,27 @@ interface PlaylistDao {
 
     @Insert
     suspend fun insertPlaylist(playlist: PlaylistEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertMissingTracks(tracks: List<TrackEntity>)
+
+    @Insert
+    suspend fun insertPlaylistTracks(entries: List<PlaylistTrackEntity>)
+
+    @Transaction
+    suspend fun insertPlaylistWithTracks(playlist: PlaylistEntity, tracks: List<TrackEntity>): Long {
+        insertMissingTracks(tracks)
+        val id = insertPlaylist(playlist)
+        insertPlaylistTracks(tracks.mapIndexed { index, track ->
+            PlaylistTrackEntity(
+                playlistId = id,
+                trackId = track.id,
+                position = index,
+                addedAt = playlist.createdAt,
+            )
+        })
+        return id
+    }
 
     @Query("UPDATE playlists SET name = :name, description = :description, updatedAt = :updatedAt WHERE id = :playlistId")
     suspend fun updatePlaylist(playlistId: Long, name: String, description: String, updatedAt: Long)
@@ -113,4 +139,27 @@ interface HistoryDao {
         """,
     )
     suspend fun trimHistory()
+}
+
+@Dao
+interface LyricsDao {
+
+    @Query("SELECT * FROM lyrics_cache WHERE trackId = :trackId")
+    suspend fun getLyrics(trackId: String): LyricsEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertLyrics(entity: LyricsEntity)
+
+    @Query("DELETE FROM lyrics_cache WHERE trackId = :trackId")
+    suspend fun deleteLyrics(trackId: String)
+}
+
+@Dao
+interface ArtworkCacheDao {
+
+    @Query("SELECT * FROM artwork_cache WHERE lookupKey = :lookupKey")
+    suspend fun getArtwork(lookupKey: String): ArtworkCacheEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertArtwork(entity: ArtworkCacheEntity)
 }

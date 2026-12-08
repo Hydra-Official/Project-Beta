@@ -1,6 +1,9 @@
 package com.pulse.music.ui.detail
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,15 +50,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.pulse.music.domain.model.PlaybackState
 import com.pulse.music.domain.model.Track
+import com.pulse.music.domain.model.TrackSource
 import com.pulse.music.ui.components.ArtworkImage
+import com.pulse.music.ui.components.BetaProfileBadge
 import com.pulse.music.ui.components.CreatePlaylistDialog
 import com.pulse.music.ui.components.GradientIconTile
+import com.pulse.music.ui.components.LocalBottomChromePadding
 import com.pulse.music.ui.components.PlaylistMosaicArtwork
 import com.pulse.music.ui.components.TrackRow
 import com.pulse.music.ui.theme.HistoryGradientEnd
@@ -71,6 +80,7 @@ import com.pulse.music.ui.theme.PulseSurface
 import com.pulse.music.ui.theme.PulseSurfaceElevated
 import com.pulse.music.ui.theme.PulseTextPrimary
 import com.pulse.music.ui.theme.PulseTextSecondary
+import com.pulse.music.ui.theme.rememberArtworkAccentColor
 
 @Composable
 fun CollectionDetailScreen(
@@ -87,19 +97,40 @@ fun CollectionDetailScreen(
     onRequestAudioPermission: (() -> Unit)? = null,
     onRenamePlaylist: ((String, String) -> Unit)? = null,
     onDeletePlaylist: (() -> Unit)? = null,
+    onOpenArtist: ((artistId: String, artistName: String) -> Unit)? = null,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     var showRenameDialog by remember { mutableStateOf(false) }
+    val bottomPadding = LocalBottomChromePadding.current + 16.dp
 
     LaunchedEffect(uiState.playlistDeleted) {
         if (uiState.playlistDeleted) onBack()
     }
 
-    val topGradientColor = when (uiState.headerStyle) {
-        CollectionHeaderStyle.LIKED -> Color(0xFF3B1A8C)
-        CollectionHeaderStyle.LOCAL -> Color(0xFF134B57)
-        CollectionHeaderStyle.HISTORY -> Color(0xFF632810)
-        else -> Color(0xFF213C2B)
+    val heroArtForColor = uiState.artworkUrl ?: uiState.mosaicUrls.firstOrNull()
+    val extractedColor by rememberArtworkAccentColor(
+        artworkUrl = heroArtForColor,
+        defaultColor = Color(0xFF1F3E46),
+    )
+    val baseTopColor = when (uiState.headerStyle) {
+        CollectionHeaderStyle.LIKED -> Color(0xFF3E228D)
+        CollectionHeaderStyle.LOCAL -> Color(0xFF114B4F)
+        CollectionHeaderStyle.HISTORY -> Color(0xFF631E2D)
+        else -> extractedColor
+    }
+    val topGradientColor by animateColorAsState(
+        targetValue = baseTopColor,
+        animationSpec = tween(durationMillis = 400),
+        label = "collectionBackdrop",
+    )
+
+    val totalDurationLabel = remember(uiState.tracks) {
+        val totalMin = uiState.tracks.sumOf { it.durationMs } / 60_000L
+        when {
+            totalMin >= 60L -> "${totalMin / 60L}h ${totalMin % 60L}min"
+            totalMin > 0L -> "${totalMin}min"
+            else -> ""
+        }
     }
 
     LazyColumn(
@@ -107,204 +138,316 @@ fun CollectionDetailScreen(
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(topGradientColor, PulseBackground, PulseBackground),
+                    colors = listOf(topGradientColor, Color(0xFF161616), PulseBackground, PulseBackground),
                     startY = 0f,
-                    endY = 920f,
+                    endY = 1050f,
                 ),
             ),
-        contentPadding = PaddingValues(bottom = 24.dp),
+        contentPadding = PaddingValues(bottom = bottomPadding),
     ) {
-        // Top navigation bar
+        // Hero Artwork flanked by Spotify's translucent dark circular Back & More buttons
         item {
-            Row(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                    .padding(top = 8.dp, bottom = 14.dp),
             ) {
-                IconButton(onClick = onBack) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 12.dp),
+                ) {
+                    when (uiState.headerStyle) {
+                        CollectionHeaderStyle.LIKED -> GradientIconTile(
+                            icon = Icons.Rounded.Favorite,
+                            startColor = LikedGradientStart,
+                            endColor = LikedGradientEnd,
+                            contentDescription = uiState.title,
+                            modifier = Modifier
+                                .size(226.dp)
+                                .shadow(24.dp, RoundedCornerShape(4.dp)),
+                            shape = RoundedCornerShape(4.dp),
+                            iconSize = 86.dp,
+                        )
+
+                        CollectionHeaderStyle.LOCAL -> GradientIconTile(
+                            icon = Icons.Rounded.Headphones,
+                            startColor = LocalGradientStart,
+                            endColor = LocalGradientEnd,
+                            contentDescription = uiState.title,
+                            modifier = Modifier
+                                .size(226.dp)
+                                .shadow(24.dp, RoundedCornerShape(4.dp)),
+                            shape = RoundedCornerShape(4.dp),
+                            iconSize = 86.dp,
+                        )
+
+                        CollectionHeaderStyle.HISTORY -> GradientIconTile(
+                            icon = Icons.Rounded.History,
+                            startColor = HistoryGradientStart,
+                            endColor = HistoryGradientEnd,
+                            contentDescription = uiState.title,
+                            modifier = Modifier
+                                .size(226.dp)
+                                .shadow(24.dp, RoundedCornerShape(4.dp)),
+                            shape = RoundedCornerShape(4.dp),
+                            iconSize = 86.dp,
+                        )
+
+                        CollectionHeaderStyle.MOSAIC -> PlaylistMosaicArtwork(
+                            urls = uiState.mosaicUrls,
+                            contentDescription = uiState.title,
+                            modifier = Modifier
+                                .size(226.dp)
+                                .shadow(24.dp, RoundedCornerShape(4.dp)),
+                            shape = RoundedCornerShape(4.dp),
+                        )
+
+                        CollectionHeaderStyle.ARTWORK -> ArtworkImage(
+                            url = uiState.artworkUrl,
+                            contentDescription = uiState.title,
+                            modifier = Modifier
+                                .size(226.dp)
+                                .shadow(24.dp, RoundedCornerShape(4.dp)),
+                            shape = RoundedCornerShape(4.dp),
+                            iconSize = 76.dp,
+                        )
+                    }
+                }
+
+                // Top-left circular translucent back button
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(start = 12.dp, top = 4.dp)
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.35f))
+                        .clickable(onClick = onBack),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = "Back",
                         tint = PulseTextPrimary,
+                        modifier = Modifier.size(22.dp),
                     )
                 }
-                Row {
-                    if (onRetry != null) {
-                        IconButton(onClick = onRetry) {
+
+                // Top-right circular translucent actions button
+                if (uiState.isEditableUserPlaylist && onRenamePlaylist != null && onDeletePlaylist != null) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(end = 12.dp, top = 4.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(Color.Black.copy(alpha = 0.35f))
+                                .clickable { menuExpanded = true },
+                            contentAlignment = Alignment.Center,
+                        ) {
                             Icon(
-                                imageVector = Icons.Rounded.Refresh,
-                                contentDescription = "Refresh",
+                                imageVector = Icons.Rounded.MoreVert,
+                                contentDescription = "Playlist actions",
                                 tint = PulseTextPrimary,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = menuExpanded,
+                            onDismissRequest = { menuExpanded = false },
+                            containerColor = PulseSurface,
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Edit details", color = PulseTextPrimary) },
+                                leadingIcon = {
+                                    Icon(Icons.Rounded.Edit, contentDescription = null, tint = PulseTextPrimary)
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    showRenameDialog = true
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Delete playlist", color = PulseError) },
+                                leadingIcon = {
+                                    Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = PulseError)
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    onDeletePlaylist()
+                                },
                             )
                         }
                     }
-                    if (uiState.isEditableUserPlaylist && onRenamePlaylist != null && onDeletePlaylist != null) {
-                        Box {
-                            IconButton(onClick = { menuExpanded = true }) {
-                                Icon(
-                                    imageVector = Icons.Rounded.MoreVert,
-                                    contentDescription = "Playlist actions",
-                                    tint = PulseTextPrimary,
-                                )
-                            }
-                            DropdownMenu(
-                                expanded = menuExpanded,
-                                onDismissRequest = { menuExpanded = false },
-                                containerColor = PulseSurface,
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text("Edit playlist", color = PulseTextPrimary) },
-                                    leadingIcon = {
-                                        Icon(Icons.Rounded.Edit, contentDescription = null, tint = PulseTextPrimary)
-                                    },
-                                    onClick = {
-                                        menuExpanded = false
-                                        showRenameDialog = true
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Delete playlist", color = PulseError) },
-                                    leadingIcon = {
-                                        Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = PulseError)
-                                    },
-                                    onClick = {
-                                        menuExpanded = false
-                                        onDeletePlaylist()
-                                    },
-                                )
-                            }
-                        }
+                } else if (onRetry != null) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(end = 12.dp, top = 4.dp)
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.35f))
+                            .clickable(onClick = onRetry),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Refresh,
+                            contentDescription = "Refresh",
+                            tint = PulseTextPrimary,
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
                 }
             }
         }
 
-        // Hero Artwork + Title + Play/Shuffle CTA
+        // Title, Creator Badge, Stats, Shuffle + Green Play CTA, Action Pills
         item {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                    .padding(horizontal = 16.dp),
             ) {
-                when (uiState.headerStyle) {
-                    CollectionHeaderStyle.LIKED -> GradientIconTile(
-                        icon = Icons.Rounded.Favorite,
-                        startColor = LikedGradientStart,
-                        endColor = LikedGradientEnd,
-                        contentDescription = uiState.title,
-                        modifier = Modifier
-                            .size(196.dp)
-                            .shadow(20.dp, RoundedCornerShape(14.dp)),
-                        shape = RoundedCornerShape(14.dp),
-                        iconSize = 80.dp,
-                    )
+                Text(
+                    text = uiState.title,
+                    style = MaterialTheme.typography.headlineLarge.copy(
+                        fontSize = 25.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                    ),
+                    color = PulseTextPrimary,
+                )
 
-                    CollectionHeaderStyle.LOCAL -> GradientIconTile(
-                        icon = Icons.Rounded.Headphones,
-                        startColor = LocalGradientStart,
-                        endColor = LocalGradientEnd,
-                        contentDescription = uiState.title,
-                        modifier = Modifier
-                            .size(196.dp)
-                            .shadow(20.dp, RoundedCornerShape(14.dp)),
-                        shape = RoundedCornerShape(14.dp),
-                        iconSize = 80.dp,
-                    )
+                Spacer(modifier = Modifier.height(8.dp))
 
-                    CollectionHeaderStyle.HISTORY -> GradientIconTile(
-                        icon = Icons.Rounded.History,
-                        startColor = HistoryGradientStart,
-                        endColor = HistoryGradientEnd,
-                        contentDescription = uiState.title,
-                        modifier = Modifier
-                            .size(196.dp)
-                            .shadow(20.dp, RoundedCornerShape(14.dp)),
-                        shape = RoundedCornerShape(14.dp),
-                        iconSize = 80.dp,
+                // Creator / Owner line matching spotify_playlist.png
+                val canOpenArtist = uiState.artistId != null && onOpenArtist != null
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.clickable(enabled = canOpenArtist) {
+                        val id = uiState.artistId
+                        if (id != null && onOpenArtist != null) {
+                            onOpenArtist(id, uiState.artistName ?: uiState.title)
+                        }
+                    },
+                ) {
+                    BetaProfileBadge(
+                        size = 22.dp,
+                        letter = (uiState.artistName?.firstOrNull()?.uppercase() ?: "B"),
                     )
-
-                    CollectionHeaderStyle.MOSAIC -> PlaylistMosaicArtwork(
-                        urls = uiState.mosaicUrls,
-                        contentDescription = uiState.title,
-                        modifier = Modifier
-                            .size(196.dp)
-                            .shadow(20.dp, RoundedCornerShape(14.dp)),
-                        shape = RoundedCornerShape(14.dp),
-                    )
-
-                    CollectionHeaderStyle.ARTWORK -> ArtworkImage(
-                        url = uiState.artworkUrl,
-                        contentDescription = uiState.title,
-                        modifier = Modifier
-                            .size(204.dp)
-                            .shadow(20.dp, RoundedCornerShape(14.dp)),
-                        shape = RoundedCornerShape(14.dp),
-                        iconSize = 72.dp,
+                    Text(
+                        text = uiState.artistName ?: "Beta",
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                        color = PulseTextPrimary,
                     )
                 }
 
-                Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.height(6.dp))
 
-                Column(modifier = Modifier.fillMaxWidth()) {
+                val statsLine = buildString {
+                    append(uiState.subtitle.ifBlank { "${uiState.tracks.size} songs" })
+                    if (totalDurationLabel.isNotBlank()) {
+                        append(" • ")
+                        append(totalDurationLabel)
+                    }
+                }
+                Text(
+                    text = statsLine,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.5.sp),
+                    color = PulseTextSecondary,
+                )
+
+                if (!uiState.description.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = uiState.title,
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = PulseTextPrimary,
+                        text = uiState.description,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = PulseTextSecondary,
+                        maxLines = 3,
                     )
-                    if (uiState.subtitle.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = uiState.subtitle,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = PulseTextSecondary,
-                        )
-                    }
-                    if (!uiState.description.isNullOrBlank()) {
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = uiState.description,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = PulseTextSecondary,
-                            maxLines = 3,
-                        )
-                    }
+                }
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
+                // Action Row: Shuffle + 52dp Vibrant Green Play Button (matching spotify_playlist.png)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.End,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        if (uiState.tracks.isNotEmpty()) {
-                            IconButton(
-                                onClick = { onPlayAll(uiState.tracks, true) },
-                                modifier = Modifier.size(48.dp),
+                        if (uiState.isEditableUserPlaylist && onRenamePlaylist != null && onDeletePlaylist != null) {
+                            Surface(
+                                onClick = { showRenameDialog = true },
+                                shape = CircleShape,
+                                color = Color(0xFF282828),
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Shuffle,
-                                    contentDescription = "Shuffle play",
-                                    tint = PulseTextSecondary,
-                                    modifier = Modifier.size(28.dp),
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Edit,
+                                        contentDescription = null,
+                                        tint = PulseTextPrimary,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Text(
+                                        text = "Name and details",
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                        color = PulseTextPrimary,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (uiState.tracks.isNotEmpty()) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                IconButton(
+                                    onClick = { onPlayAll(uiState.tracks, true) },
+                                    modifier = Modifier.size(44.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Shuffle,
+                                        contentDescription = "Shuffle play",
+                                        tint = if (playbackState.shuffleEnabled) PulseGreen else PulseTextSecondary,
+                                        modifier = Modifier.size(26.dp),
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .size(4.dp)
+                                        .clip(CircleShape)
+                                        .background(if (playbackState.shuffleEnabled) PulseGreen else Color.Transparent),
                                 )
                             }
-                            Spacer(modifier = Modifier.width(8.dp))
+                            Spacer(modifier = Modifier.width(10.dp))
                             Surface(
                                 onClick = { onPlayAll(uiState.tracks, false) },
                                 shape = CircleShape,
                                 color = PulseGreen,
-                                modifier = Modifier.size(56.dp),
+                                modifier = Modifier.size(52.dp),
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = Icons.Rounded.PlayArrow,
                                         contentDescription = "Play all",
                                         tint = Color.Black,
-                                        modifier = Modifier.size(34.dp),
+                                        modifier = Modifier.size(32.dp),
                                     )
                                 }
                             }
@@ -312,7 +455,7 @@ fun CollectionDetailScreen(
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
         }
 
         if (uiState.isLoading && uiState.tracks.isEmpty()) {
@@ -323,14 +466,14 @@ fun CollectionDetailScreen(
                         .padding(vertical = 48.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    CircularProgressIndicator(color = PulseGreen)
+                    CircularProgressIndicator(color = PulseGreen, strokeWidth = 3.dp)
                 }
             }
         } else if (uiState.needsAudioPermission && onRequestAudioPermission != null) {
             item {
                 Surface(
                     color = PulseSurfaceElevated,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(8.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -345,18 +488,19 @@ fun CollectionDetailScreen(
                             color = PulseTextPrimary,
                         )
                         Text(
-                            text = "Allow Pulse to read audio files on your device to list and play them offline.",
+                            text = "Allow Beta to read audio files on your device to list and play them offline.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = PulseTextSecondary,
                         )
                         Button(
                             onClick = onRequestAudioPermission,
+                            shape = CircleShape,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = PulseGreen,
                                 contentColor = Color.Black,
                             ),
                         ) {
-                            Text("Grant audio permission")
+                            Text("Grant audio permission", fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -378,12 +522,13 @@ fun CollectionDetailScreen(
                     if (onRetry != null) {
                         Button(
                             onClick = onRetry,
+                            shape = CircleShape,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = PulseGreen,
+                                containerColor = Color.White,
                                 contentColor = Color.Black,
                             ),
                         ) {
-                            Text("Retry")
+                            Text("Try again", fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -391,23 +536,22 @@ fun CollectionDetailScreen(
         } else if (uiState.tracks.isEmpty()) {
             item {
                 Text(
-                    text = "No songs here yet. Tap the heart or menu icon on any track to add songs.",
+                    text = "No songs here yet. Tap the save icon or menu on any track to add songs.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = PulseTextSecondary,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp),
                 )
             }
         } else {
             itemsIndexed(
                 items = uiState.tracks,
                 key = { index, track -> "${track.id}_$index" },
-            ) { index, track ->
+            ) { _, track ->
                 TrackRow(
                     track = track,
                     isCurrentTrack = playbackState.currentTrack?.id == track.id,
                     isPlaying = playbackState.isPlaying,
                     isLiked = track.id in likedTrackIds,
-                    indexNumber = index + 1,
                     onClick = { onPlayTrack(track, uiState.tracks) },
                     onToggleLike = { onToggleLike(track) },
                     onMoreClick = { onMoreTrack(track) },

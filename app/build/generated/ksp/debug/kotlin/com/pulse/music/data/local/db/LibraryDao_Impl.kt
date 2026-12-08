@@ -230,6 +230,22 @@ public class LibraryDao_Impl(
     }
   }
 
+  public override suspend fun updateArtworkIfMissing(trackId: String, artworkUrl: String) {
+    val _sql: String = "UPDATE tracks SET artworkUrl = ? WHERE id = ? AND (artworkUrl IS NULL OR artworkUrl = '')"
+    return performSuspending(__db, false, true) { _connection ->
+      val _stmt: SQLiteStatement = _connection.prepare(_sql)
+      try {
+        var _argIndex: Int = 1
+        _stmt.bindText(_argIndex, artworkUrl)
+        _argIndex = 2
+        _stmt.bindText(_argIndex, trackId)
+        _stmt.step()
+      } finally {
+        _stmt.close()
+      }
+    }
+  }
+
   public companion object {
     public fun getRequiredConverters(): List<KClass<*>> = emptyList()
   }
