@@ -10,28 +10,20 @@ From the repository root, run the following with Docker Engine and Docker Compos
 docker compose up -d --build
 ```
 
-Open [Pulse Web](http://127.0.0.1:8767/). The image includes Python, Node.js, FFmpeg, and Playwright's Chromium. Audio files are stored in the `audio-cache` Docker volume and survive container replacement. If port 8767 is in use, set `PULSE_HTTP_PORT` to a free host port when starting Compose.
+Open [Pulse Web](http://127.0.0.1:8002/). The image includes Python, Node.js, FFmpeg, and Playwright's Chromium. The `audio-cache` Docker volume survives container replacement. Set `PULSE_HTTP_PORT` to override the host port.
 
-### HTTPS on EC2
+### HTTP on EC2
 
-Allow inbound TCP port 8002 for Pulse and port 80 for Let's Encrypt's HTTP validation in the EC2 security group. Set `PULSE_DOMAIN` to the instance's public IP or to a domain that points to it. Leave out the scheme and port. You can save the setting in a local `.env` file at the repository root.
-
-```dotenv
-PULSE_DOMAIN=pulse.example.com
-```
+To serve the website directly over HTTP, allow inbound TCP port 8002 from the clients you want to reach Pulse. Start Compose with an external bind address.
 
 ```sh
-docker compose --profile https up -d
-docker compose --profile https ps
-docker compose --profile https logs --tail=50 caddy
+PULSE_BIND_ADDRESS=0.0.0.0 docker compose up -d --build
 ```
 
-Open `https://pulse.example.com:8002/`, substituting your configured address. Caddy requests and renews a [short-lived Let's Encrypt certificate](https://letsencrypt.org/2026/01/15/6day-and-ip-general-availability/) for the address. Keep port 80 open for renewals. The bridge's port remains bound to localhost on the host. Keep personal Spotify credentials off a shared deployment. If you already have a reverse proxy on EC2, start Compose without the `https` profile and forward requests to `127.0.0.1:8767`.
-
-The [hosted Android preview](https://github.com/Hydra-Official/Project-Beta/releases/download/v1.0.1-preview.1/Pulse-Android.apk) uses the Pulse EC2 server. For a different deployment, build the APK with that deployment's HTTPS URL on a machine with the Android SDK.
+Open `http://YOUR_EC2_PUBLIC_IP:8002/`. The Android app requires HTTPS for a remote backend. When you have an HTTPS URL for your domain, set it at build time.
 
 ```sh
-./gradlew :app:assembleDebug -PPULSE_CATALOG_URL=https://pulse.example.com:8002/
+./gradlew :app:assembleDebug -PPULSE_CATALOG_URL=https://pulse.example.com/
 ```
 
 ### Optional audio authentication
@@ -42,10 +34,10 @@ Transfer the file to EC2 over SSH. Keep it out of the repository, the Docker bui
 
 ```sh
 sudo install -D -o 10001 -g root -m 0400 ~/youtube-cookies.txt /etc/pulse/youtube-cookies.txt
-PULSE_DOMAIN=pulse.example.com docker compose -f compose.yaml -f compose.audio-auth.yaml --profile https up -d --build
+docker compose -f compose.yaml -f compose.audio-auth.yaml up -d --build
 ```
 
-Substitute your configured host for `PULSE_DOMAIN`. Recreate the Pulse container when replacing the cookie file so the mount picks up the new file. To disable audio authentication, start Compose using only the original `compose.yaml`.
+Recreate the Pulse container when replacing the cookie file so the mount picks up the new file. To disable audio authentication, start Compose using only the original `compose.yaml`.
 
 ## Run locally
 
