@@ -1,9 +1,11 @@
 """Prepare seekable audio with yt-dlp and reuse it across requests and restarts."""
 
 from concurrent.futures import Future
+from contextlib import nullcontext
 from dataclasses import dataclass
 import os
 from pathlib import Path
+from shutil import copyfile
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -149,12 +151,22 @@ class AudioCache:
             "--max-filesize", str(MAX_TRACK_BYTES),
             "--format", "bestaudio[protocol=https][ext=webm]/bestaudio[protocol=https][ext=m4a]",
             "--output", str(staging / "audio.%(ext)s"),
-            f"https://music.youtube.com/watch?v={video_id}",
         ]
-        subprocess.run(
-            command, check=True, timeout=DOWNLOAD_TIMEOUT_SECONDS,
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-        )
+        cookie_source = os.environ.get("PULSE_AUDIO_COOKIE_FILE")
+        cookie_workspace = TemporaryDirectory(prefix="pulse-cookies-") if cookie_source else nullcontext()
+        with cookie_workspace as cookie_dir:
+            if cookie_dir is not None:
+                # The downloader writes its cookie jar on exit. Keep the mounted
+                # original read-only and discard the per-request copy.
+                cookie_file = Path(cookie_dir) / "cookies.txt"
+                copyfile(cookie_source, cookie_file)
+                cookie_file.chmod(0o600)
+                command.extend(["--cookies", str(cookie_file), "--match-filters", "availability = public"])
+            command.append(f"https://music.youtube.com/watch?v={video_id}")
+            subprocess.run(
+                command, check=True, timeout=DOWNLOAD_TIMEOUT_SECONDS,
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
         for extension in AUDIO_TYPES:
             candidate = staging / f"audio{extension}"
             if candidate.is_file() and 0 < candidate.stat().st_size <= MAX_TRACK_BYTES:

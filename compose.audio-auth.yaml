@@ -1,0 +1,10 @@
+services:
+  pulse:
+    environment:
+      PULSE_AUDIO_COOKIE_FILE: /run/secrets/pulse_audio_cookies
+    secrets:
+      - pulse_audio_cookies
+
+secrets:
+  pulse_audio_cookies:
+    file: /etc/pulse/youtube-cookies.txt

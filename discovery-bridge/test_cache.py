@@ -46,6 +46,29 @@ class AudioCacheTest(unittest.TestCase):
             active.close()
             newest.close()
 
+    def test_authenticated_download_uses_and_cleans_up_a_private_copy(self):
+        root = Path(self.root.name)
+        original = root / "cookies.txt"
+        header = "# Netscape HTTP Cookie File\n"
+        original.write_text(header)
+        cookie_paths = []
+
+        def run(command, **_options):
+            cookie = Path(command[command.index("--cookies") + 1])
+            cookie_paths.append(cookie)
+            self.assertEqual(cookie.read_text(), header)
+            self.assertEqual(cookie.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(command[command.index("--match-filters") + 1], "availability = public")
+            cookie.write_text("updated cookie jar")
+            self.download("abc123DEF45", root)
+
+        with patch.dict("os.environ", {"PULSE_AUDIO_COOKIE_FILE": str(original)}):
+            with patch("audio.subprocess.run", side_effect=run):
+                result = AudioCache._download("abc123DEF45", root)
+        self.assertEqual(result, root / "audio.webm")
+        self.assertEqual(original.read_text(), header)
+        self.assertFalse(cookie_paths[0].exists())
+
 
 class CatalogCacheTest(unittest.TestCase):
     def test_uses_fresh_metadata_and_falls_back_to_recent_stale_result(self):

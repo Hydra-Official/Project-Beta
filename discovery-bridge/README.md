@@ -34,6 +34,19 @@ The [hosted Android preview](https://github.com/Hydra-Official/Project-Beta/rele
 ./gradlew :app:assembleDebug -PPULSE_CATALOG_URL=https://pulse.example.com:8002/
 ```
 
+### Optional audio authentication
+
+If the audio upstream asks you to sign in, Pulse can pass a valid Netscape-format cookie file for your own session to yt-dlp. Use this on a personal deployment with access limited to trusted clients. The bridge uses the session only for tracks the extractor identifies as public. Session expiry or upstream restrictions can still cause playback to fail. [yt-dlp cookie documentation](https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp)
+
+Transfer the file to EC2 over SSH. Keep it out of the repository, the Docker build context, and chat. From the repository root on EC2, install it with read access for the container's service user and enable the Compose override.
+
+```sh
+sudo install -D -o 10001 -g root -m 0400 ~/youtube-cookies.txt /etc/pulse/youtube-cookies.txt
+PULSE_DOMAIN=pulse.example.com docker compose -f compose.yaml -f compose.audio-auth.yaml --profile https up -d --build
+```
+
+Substitute your configured host for `PULSE_DOMAIN`. Recreate the Pulse container when replacing the cookie file so the mount picks up the new file. To disable audio authentication, start Compose using only the original `compose.yaml`.
+
 ## Run locally
 
 Run from the repository root with Python 3.11 or later and a current Node.js release on your PATH.
