@@ -519,7 +519,7 @@ fun SquareMediaCard(
 private fun HomeScreenPreview() {
     val sampleTrack = Track(
         id = "audius:1",
-        title = "Starlight Pulse",
+        title = "Starlight Mix",
         artistName = "Luma",
         durationMs = 204_000L,
         streamUrl = "",

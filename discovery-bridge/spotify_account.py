@@ -1,4 +1,4 @@
-"""One-time Spotify PKCE login for a personal, loopback-only Pulse bridge."""
+"""One-time Spotify PKCE login for a personal, loopback-only Beta bridge."""
 
 import argparse
 from pathlib import Path
@@ -46,4 +46,4 @@ if __name__ == "__main__":
     CONFIG.mkdir(mode=0o700, parents=True, exist_ok=True)
     manager(args.client_id).get_access_token(check_cache=False)
     CLIENT.write_text(args.client_id)
-    print("Spotify connected. Paste your playlist link into Pulse.")
+    print("Spotify connected. Paste your playlist link into Beta.")

@@ -106,7 +106,7 @@ function hero(tracks) {
   const subtitle = [...new Set(tracks.map(t=>t.artist.split(',')[0]))].slice(0,3).join(', ')
   return `<section class="hero">
     <svg viewBox="0 0 1100 300" preserveAspectRatio="none" aria-hidden="true" fill="none" stroke-width="1.1">${paths}</svg>
-    <div><strong>${icon('wave')} PULSE MIX</strong><h1>Daily Mix</h1>
+    <div><strong>${icon('wave')} BETA MIX</strong><h1>Daily Mix</h1>
     <p>${esc(subtitle)} and more</p>
     <button class="green pill" data-play="0">${icon('play')} Play mix</button>
     <a class="pill outline" href="#mix">View songs</a></div></section>`
@@ -269,7 +269,7 @@ fill($('#volume'))
 const dialog=$('dialog'), form=$('#import'), status=$('#status'), progress=$('progress')
 let importing
 document.querySelectorAll('.import').forEach(button=>button.onclick=()=>{
-  status.textContent='Pulse will match songs and save the playlist in this browser.'
+  status.textContent='Beta will match songs and save the playlist in this browser.'
   dialog.showModal()
   $('#link').focus()
 })

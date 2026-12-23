@@ -1,6 +1,6 @@
-# Pulse catalog bridge
+# Beta catalog bridge
 
-The bridge serves the Pulse web player and the Android catalog API on the same port. Both players use the bridge for music search, streams and Spotify playlist imports. Web playlists, likes and history live in browser storage. Android keeps its own library on the device. The libraries do not sync.
+The bridge serves the Beta web player and the Android catalog API on the same port. Both players use the bridge for music search, streams and Spotify playlist imports. Web playlists, likes and history live in browser storage. Android keeps its own library on the device. The libraries do not sync.
 
 ## Run with Docker
 
@@ -10,11 +10,11 @@ From the repository root, run the following with Docker Engine and Docker Compos
 docker compose up -d --build
 ```
 
-Open [Pulse Web](http://127.0.0.1:8002/). The image includes Python, Node.js, FFmpeg, and Playwright's Chromium. The `audio-cache` Docker volume survives container replacement. Set `PULSE_HTTP_PORT` to override the host port.
+Open [Beta Web](http://127.0.0.1:8002/). The image includes Python, Node.js, FFmpeg, and Playwright's Chromium. The `audio-cache` Docker volume survives container replacement. Set `PULSE_HTTP_PORT` to override the host port.
 
 ### HTTP on EC2
 
-To serve the website directly over HTTP, allow inbound TCP port 8002 from the clients you want to reach Pulse. Start Compose with an external bind address.
+To serve the website directly over HTTP, allow inbound TCP port 8002 from the clients you want to reach Beta. Start Compose with an external bind address.
 
 ```sh
 PULSE_BIND_ADDRESS=0.0.0.0 docker compose up -d --build
@@ -23,12 +23,12 @@ PULSE_BIND_ADDRESS=0.0.0.0 docker compose up -d --build
 Open `http://YOUR_EC2_PUBLIC_IP:8002/`. The Android app requires HTTPS for a remote backend. When you have an HTTPS URL for your domain, set it at build time.
 
 ```sh
-./gradlew :app:assembleDebug -PPULSE_CATALOG_URL=https://pulse.example.com/
+./gradlew :app:assembleDebug -PPULSE_CATALOG_URL=https://beta.example.com/
 ```
 
 ### Optional audio authentication
 
-If the audio upstream asks you to sign in, Pulse can pass a valid Netscape-format cookie file for your own session to yt-dlp. Use this on a personal deployment with access limited to trusted clients. The bridge uses the session only for tracks the extractor identifies as public. Session expiry or upstream restrictions can still cause playback to fail. [yt-dlp cookie documentation](https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp)
+If the audio upstream asks you to sign in, Beta can pass a valid Netscape-format cookie file for your own session to yt-dlp. Use this on a personal deployment with access limited to trusted clients. The bridge uses the session only for tracks the extractor identifies as public. Session expiry or upstream restrictions can still cause playback to fail. [yt-dlp cookie documentation](https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp)
 
 Transfer the file to EC2 over SSH. Keep it out of the repository, the Docker build context, and chat. From the repository root on EC2, install it with read access for the container's service user and enable the Compose override.
 
@@ -37,7 +37,7 @@ sudo install -D -o 10001 -g root -m 0400 ~/youtube-cookies.txt /etc/pulse/youtub
 docker compose -f compose.yaml -f compose.audio-auth.yaml up -d --build
 ```
 
-Recreate the Pulse container when replacing the cookie file so the mount picks up the new file. To disable audio authentication, start Compose using only the original `compose.yaml`.
+Recreate the Beta container when replacing the cookie file so the mount picks up the new file. To disable audio authentication, start Compose using only the original `compose.yaml`.
 
 ## Run locally
 
@@ -50,7 +50,7 @@ python -m venv .venv
 .venv/bin/python -m uvicorn main:app --app-dir discovery-bridge --host 127.0.0.1 --port 8767
 ```
 
-Open [Pulse in your browser](http://127.0.0.1:8767/). The web player is served directly from `discovery-bridge/web` and needs no frontend build. On Linux systems missing browser libraries, use `python -m playwright install --with-deps chromium` in the virtual environment.
+Open [Beta in your browser](http://127.0.0.1:8767/). The web player is served directly from `discovery-bridge/web` and needs no frontend build. On Linux systems missing browser libraries, use `python -m playwright install --with-deps chromium` in the virtual environment.
 
 To use the local bridge from Android, connect the phone with USB debugging and install a debug build from source.
 
@@ -71,11 +71,11 @@ Connect the owner’s Spotify account on the personal bridge.
 
 1. Register a Web API app in the [Spotify dashboard](https://developer.spotify.com/dashboard) with the exact redirect URI `http://127.0.0.1:8768/callback`.
 2. From the repository root, run `.venv/bin/python discovery-bridge/spotify_account.py YOUR_CLIENT_ID` using the bridge environment. Approve read access in the browser.
-3. Paste the link in Pulse. The bridge reads successive pages for playlists Spotify allows the account to access. Public links remain available when the account lacks access.
+3. Paste the link in Beta. The bridge reads successive pages for playlists Spotify allows the account to access. Public links remain available when the account lacks access.
 
-The account connection is for a personal loopback bridge. Keep it off shared reverse proxies. Credentials are stored under `~/.config/pulse-bridge/`. To disconnect, revoke the app in Spotify and remove the local `spotify-client-id` file. Pulse keeps repeated songs in order and labels unmatched songs as unavailable. Playback skips unavailable entries.
+The account connection is for a personal loopback bridge. Keep it off shared reverse proxies. Credentials are stored under `~/.config/pulse-bridge/`. To disconnect, revoke the app in Spotify and remove the local `spotify-client-id` file. Beta keeps repeated songs in order and labels unmatched songs as unavailable. Playback skips unavailable entries.
 
 ## Cache
 
 - The bridge retains up to 512 MiB of audio across restarts. It expires tracks after seven days without access and evicts the least recently used files when it needs space. Set `PULSE_AUDIO_CACHE_DIR` to choose a different cache directory.
-- Pulse retains up to 256 MiB of audio and 16 MiB of catalog metadata on Android. Fully cached tracks can replay without the bridge while the cache entry is available. Android may reclaim app cache space.
+- Beta retains up to 256 MiB of audio and 16 MiB of catalog metadata on Android. Fully cached tracks can replay without the bridge while the cache entry is available. Android may reclaim app cache space.

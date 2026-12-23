@@ -1,4 +1,4 @@
-"""Read public playlist metadata and match recordings to Pulse's catalog."""
+"""Read public playlist metadata and match recordings to Beta's catalog."""
 
 import base64
 from html.parser import HTMLParser

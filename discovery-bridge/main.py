@@ -1,4 +1,4 @@
-"""Serve Pulse's online catalog and audio."""
+"""Serve Beta's online catalog and audio."""
 
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -26,7 +26,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="Pulse catalog", lifespan=lifespan)
+app = FastAPI(title="Beta catalog", lifespan=lifespan)
 logger = logging.getLogger(__name__)
 
 

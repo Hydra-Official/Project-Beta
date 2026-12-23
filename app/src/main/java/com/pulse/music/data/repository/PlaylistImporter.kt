@@ -47,13 +47,13 @@ class PlaylistImporter internal constructor(
                 when (error.code()) {
                     400, 422 -> "Paste a Spotify playlist link."
                     401 -> "Reconnect Spotify on the laptop and try again."
-                    404 -> "Pulse couldn't open this playlist. Check that the link works without signing in."
+                    404 -> "Beta couldn't open this playlist. Check that the link works without signing in."
                     429 -> "Spotify is busy. Try again in a moment."
-                    else -> "Pulse couldn't read the playlist. Try again in a moment."
+                    else -> "Beta couldn't read the playlist. Try again in a moment."
                 },
             )
         } catch (_: IOException) {
-            throw PlaylistImportException("Pulse couldn't reach the catalog bridge.")
+            throw PlaylistImportException("Beta couldn't reach the catalog bridge.")
         }
         if (playlist.tracks.isEmpty()) throw PlaylistImportException("This playlist has no available songs to import.")
 

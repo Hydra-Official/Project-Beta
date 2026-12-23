@@ -123,7 +123,7 @@ class LibraryViewModel @Inject constructor(
             } catch (error: PlaylistImportException) {
                 importState.value = PlaylistImportState.Failed(error.message.orEmpty())
             } catch (_: Exception) {
-                importState.value = PlaylistImportState.Failed("Pulse couldn't finish importing the playlist. Try again.")
+                importState.value = PlaylistImportState.Failed("Beta couldn't finish importing the playlist. Try again.")
             }
         }
     }
