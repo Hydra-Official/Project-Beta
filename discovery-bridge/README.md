@@ -14,23 +14,24 @@ Open [Pulse Web](http://127.0.0.1:8767/). The image includes Python, Node.js, FF
 
 ### HTTPS on EC2
 
-Point your domain at the instance's public IP and allow inbound TCP ports 80 and 443 in its security group. From the repository root on EC2, set the domain in a local `.env` file and start the optional Caddy service along with Pulse.
+Allow inbound TCP port 8002 for Pulse and port 80 for Let's Encrypt's HTTP validation in the EC2 security group. Set `PULSE_DOMAIN` to the instance's public IP or to a domain that points to it. Leave out the scheme and port. You can save the setting in a local `.env` file at the repository root.
 
 ```dotenv
 PULSE_DOMAIN=pulse.example.com
 ```
 
 ```sh
-docker compose --profile https up -d --build
+docker compose --profile https up -d
 docker compose --profile https ps
+docker compose --profile https logs --tail=50 caddy
 ```
 
-Caddy serves Pulse at the configured HTTPS domain. The bridge's port remains bound to localhost on the host. Keep personal Spotify credentials off a shared deployment. If you already have a reverse proxy on EC2, start Compose without the `https` profile and forward requests to `127.0.0.1:8767`.
+Open `https://pulse.example.com:8002/`, substituting your configured address. Caddy requests and renews a [short-lived Let's Encrypt certificate](https://letsencrypt.org/2026/01/15/6day-and-ip-general-availability/) for the address. Keep port 80 open for renewals. The bridge's port remains bound to localhost on the host. Keep personal Spotify credentials off a shared deployment. If you already have a reverse proxy on EC2, start Compose without the `https` profile and forward requests to `127.0.0.1:8767`.
 
 Build the Android APK with the same HTTPS URL on a machine with the Android SDK. The existing preview APK uses the local bridge by default.
 
 ```sh
-./gradlew :app:assembleDebug -PPULSE_CATALOG_URL=https://pulse.example.com/
+./gradlew :app:assembleDebug -PPULSE_CATALOG_URL=https://pulse.example.com:8002/
 ```
 
 ## Run locally

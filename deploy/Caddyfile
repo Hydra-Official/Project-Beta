@@ -1,3 +1,15 @@
-{$PULSE_DOMAIN} {
+{
+	default_sni {$PULSE_DOMAIN}
+}
+
+https://{$PULSE_DOMAIN}:8002 {
+	tls {
+		issuer acme {
+			dir https://acme-v02.api.letsencrypt.org/directory
+			profile shortlived
+			disable_tlsalpn_challenge
+		}
+	}
+
 	reverse_proxy pulse:8767
 }
