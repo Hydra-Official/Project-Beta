@@ -2,6 +2,37 @@
 
 The bridge serves the Pulse web player and the Android catalog API on the same port. Both players use the bridge for music search, streams and Spotify playlist imports. Web playlists, likes and history live in browser storage. Android keeps its own library on the device. The libraries do not sync.
 
+## Run with Docker
+
+From the repository root, run the following with Docker Engine and Docker Compose installed.
+
+```sh
+docker compose up -d --build
+```
+
+Open [Pulse Web](http://127.0.0.1:8767/). The image includes Python, Node.js, FFmpeg, and Playwright's Chromium. Audio files are stored in the `audio-cache` Docker volume and survive container replacement. If port 8767 is in use, set `PULSE_HTTP_PORT` to a free host port when starting Compose.
+
+### HTTPS on EC2
+
+Point your domain at the instance's public IP and allow inbound TCP ports 80 and 443 in its security group. From the repository root on EC2, set the domain in a local `.env` file and start the optional Caddy service along with Pulse.
+
+```dotenv
+PULSE_DOMAIN=pulse.example.com
+```
+
+```sh
+docker compose --profile https up -d --build
+docker compose --profile https ps
+```
+
+Caddy serves Pulse at the configured HTTPS domain. The bridge's port remains bound to localhost on the host. Keep personal Spotify credentials off a shared deployment. If you already have a reverse proxy on EC2, start Compose without the `https` profile and forward requests to `127.0.0.1:8767`.
+
+Build the Android APK with the same HTTPS URL on a machine with the Android SDK. The existing preview APK uses the local bridge by default.
+
+```sh
+./gradlew :app:assembleDebug -PPULSE_CATALOG_URL=https://pulse.example.com/
+```
+
 ## Run locally
 
 Run from the repository root with Python 3.11 or later and a current Node.js release on your PATH.

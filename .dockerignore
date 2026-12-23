@@ -1,0 +1,7 @@
+**
+!discovery-bridge/
+!discovery-bridge/*.py
+discovery-bridge/test_*.py
+!discovery-bridge/requirements.txt
+!discovery-bridge/web/
+!discovery-bridge/web/**

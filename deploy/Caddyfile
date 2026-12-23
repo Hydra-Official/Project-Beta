@@ -1,0 +1,3 @@
+{$PULSE_DOMAIN} {
+	reverse_proxy pulse:8767
+}

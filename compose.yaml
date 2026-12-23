@@ -1,0 +1,32 @@
+services:
+  pulse:
+    build: .
+    init: true
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${PULSE_HTTP_PORT:-8767}:8767"
+    shm_size: 256m
+    volumes:
+      - audio-cache:/var/cache/pulse/audio
+
+  caddy:
+    image: caddy:2-alpine
+    profiles: [https]
+    restart: unless-stopped
+    environment:
+      PULSE_DOMAIN: ${PULSE_DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on:
+      pulse:
+        condition: service_healthy
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  audio-cache:
+  caddy-data:
+  caddy-config:
