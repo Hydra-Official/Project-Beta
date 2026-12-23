@@ -28,7 +28,7 @@ docker compose --profile https logs --tail=50 caddy
 
 Open `https://pulse.example.com:8002/`, substituting your configured address. Caddy requests and renews a [short-lived Let's Encrypt certificate](https://letsencrypt.org/2026/01/15/6day-and-ip-general-availability/) for the address. Keep port 80 open for renewals. The bridge's port remains bound to localhost on the host. Keep personal Spotify credentials off a shared deployment. If you already have a reverse proxy on EC2, start Compose without the `https` profile and forward requests to `127.0.0.1:8767`.
 
-Build the Android APK with the same HTTPS URL on a machine with the Android SDK. The existing preview APK uses the local bridge by default.
+The [hosted Android preview](https://github.com/Hydra-Official/Project-Beta/releases/download/v1.0.1-preview.1/Pulse-Android.apk) uses the Pulse EC2 server. For a different deployment, build the APK with that deployment's HTTPS URL on a machine with the Android SDK.
 
 ```sh
 ./gradlew :app:assembleDebug -PPULSE_CATALOG_URL=https://pulse.example.com:8002/
@@ -47,7 +47,7 @@ python -m venv .venv
 
 Open [Pulse in your browser](http://127.0.0.1:8767/). The web player is served directly from `discovery-bridge/web` and needs no frontend build. On Linux systems missing browser libraries, use `python -m playwright install --with-deps chromium` in the virtual environment.
 
-For Android, install the [Pulse APK](https://github.com/Hydra-Official/Project-Beta/releases/download/v1.0.0-preview.1/Pulse-Android.apk) or build it from source. Connect the phone with USB debugging to reach the local bridge.
+To use the local bridge from Android, connect the phone with USB debugging and install a debug build from source.
 
 ```sh
 adb reverse tcp:8767 tcp:8767
