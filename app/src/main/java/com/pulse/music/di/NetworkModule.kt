@@ -87,6 +87,14 @@ object NetworkModule {
         val catalogClient = client.newBuilder()
             .connectTimeout(3, TimeUnit.SECONDS)
             .readTimeout(10, TimeUnit.SECONDS)
+            .addInterceptor { chain ->
+                val request = chain.request()
+                if (request.url.encodedPath.endsWith("/v1/imports/spotify")) {
+                    chain.withReadTimeout(150, TimeUnit.SECONDS).proceed(request)
+                } else {
+                    chain.proceed(request)
+                }
+            }
             .cache(Cache(File(context.cacheDir, "catalog_cache"), CATALOG_CACHE_BYTES))
             .addInterceptor(CatalogCacheInterceptor())
             .build()

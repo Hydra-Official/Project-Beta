@@ -129,7 +129,7 @@ class DefaultLibraryRepository @Inject constructor(
     }
 
     override suspend fun createPlaylistWithTracks(name: String, tracks: List<Track>): Long =
-        playlistDao.insertPlaylistWithTracks(newPlaylist(name, ""), tracks.distinctBy(Track::id).map(Track::toEntity))
+        playlistDao.insertPlaylistWithTracks(newPlaylist(name, ""), tracks.map(Track::toEntity))
 
     private fun newPlaylist(name: String, description: String): PlaylistEntity {
         val now = System.currentTimeMillis()

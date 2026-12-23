@@ -84,11 +84,15 @@ interface PlaylistDao {
     suspend fun insertPlaylistWithTracks(playlist: PlaylistEntity, tracks: List<TrackEntity>): Long {
         insertMissingTracks(tracks)
         val id = insertPlaylist(playlist)
+        val occurrences = mutableMapOf<String, Int>()
         insertPlaylistTracks(tracks.mapIndexed { index, track ->
+            val occurrence = occurrences.getOrDefault(track.id, 0)
+            occurrences[track.id] = occurrence + 1
             PlaylistTrackEntity(
                 playlistId = id,
                 trackId = track.id,
                 position = index,
+                occurrence = occurrence,
                 addedAt = playlist.createdAt,
             )
         })

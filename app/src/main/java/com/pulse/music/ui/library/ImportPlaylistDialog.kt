@@ -42,7 +42,7 @@ fun ImportPlaylistDialog(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 when (state) {
                     PlaylistImportState.Ready, is PlaylistImportState.Failed -> {
-                        Text("Paste a link to a Spotify playlist anyone can open.")
+                        Text("Paste your public Spotify playlist link.")
                         OutlinedTextField(
                             value = link,
                             onValueChange = { link = it.take(2048) },
@@ -74,13 +74,12 @@ fun ImportPlaylistDialog(
                         val playlist = state.playlist
                         val count = playlist.tracks.size
                         Text("Imported $count ${if (count == 1) "song" else "songs"} into Your Library.")
-                        if (playlist.unmatched > 0) Text("Couldn’t match ${playlist.unmatched} in the catalog.")
+                        if (playlist.unmatched > 0) Text("${playlist.unmatched} saved as unavailable because Pulse couldn’t find a match.")
                         if (playlist.unsupported > 0) Text("Skipped ${playlist.unsupported} unavailable or non-song items.")
-                        if (playlist.duplicates > 0) Text("Skipped ${playlist.duplicates} duplicate matches.")
                         when (val inaccessible = playlist.inaccessible) {
                             null -> Text("Spotify may only show the first 100 items of this playlist.")
                             0 -> Unit
-                            else -> Text("Spotify didn’t expose $inaccessible items through the public link.")
+                            else -> Text("Spotify omitted $inaccessible items. Check the bridge version and try again.")
                         }
                     }
                 }

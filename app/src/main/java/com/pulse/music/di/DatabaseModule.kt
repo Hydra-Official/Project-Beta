@@ -49,6 +49,25 @@ object DatabaseModule {
         }
     }
 
+    val MIGRATION_2_3 = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("""
+                CREATE TABLE playlist_tracks_new (
+                    playlistId INTEGER NOT NULL, trackId TEXT NOT NULL,
+                    position INTEGER NOT NULL, addedAt INTEGER NOT NULL, occurrence INTEGER NOT NULL,
+                    PRIMARY KEY (playlistId, trackId, occurrence),
+                    FOREIGN KEY (playlistId) REFERENCES playlists(id) ON DELETE CASCADE,
+                    FOREIGN KEY (trackId) REFERENCES tracks(id) ON DELETE CASCADE
+                )
+            """.trimIndent())
+            db.execSQL("INSERT INTO playlist_tracks_new SELECT playlistId, trackId, position, addedAt, 0 FROM playlist_tracks")
+            db.execSQL("DROP TABLE playlist_tracks")
+            db.execSQL("ALTER TABLE playlist_tracks_new RENAME TO playlist_tracks")
+            db.execSQL("CREATE INDEX index_playlist_tracks_playlistId ON playlist_tracks(playlistId)")
+            db.execSQL("CREATE INDEX index_playlist_tracks_trackId ON playlist_tracks(trackId)")
+        }
+    }
+
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): PulseDatabase =
@@ -57,7 +76,7 @@ object DatabaseModule {
             PulseDatabase::class.java,
             "pulse_music.db",
         )
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .build()
 
     @Provides

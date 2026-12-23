@@ -83,7 +83,8 @@ class PlayerViewModel @Inject constructor(
     }
 
     fun playTrack(track: Track, queue: List<Track> = listOf(track)) {
-        val index = queue.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
+        val index = queue.indexOfFirst { it === track }.takeIf { it >= 0 }
+            ?: queue.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
         playbackController.playTrack(track = track, queue = queue, startIndex = index)
     }
 

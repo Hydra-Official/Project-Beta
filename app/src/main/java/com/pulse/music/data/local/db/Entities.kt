@@ -41,7 +41,7 @@ data class PlaylistEntity(
 
 @Entity(
     tableName = "playlist_tracks",
-    primaryKeys = ["playlistId", "trackId"],
+    primaryKeys = ["playlistId", "trackId", "occurrence"],
     foreignKeys = [
         ForeignKey(
             entity = PlaylistEntity::class,
@@ -66,6 +66,7 @@ data class PlaylistTrackEntity(
     val trackId: String,
     val position: Int,
     val addedAt: Long,
+    val occurrence: Int = 0,
 )
 
 @Entity(tableName = "recently_played")

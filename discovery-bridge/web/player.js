@@ -1,0 +1,324 @@
+import {icon} from './icons.js'
+
+const $ = selector => document.querySelector(selector)
+const content = $('#content'), audio = $('#audio'), query = $('#query')
+const esc = value => String(value ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;')
+  .replaceAll('>','&gt;').replaceAll('"','&quot;')
+const countSongs = n => n+' '+(n===1?'song':'songs')
+const clock = sec => Number.isFinite(sec) ? Math.floor(sec/60)+':'+String(Math.floor(sec%60)).padStart(2,'0') : '–:––'
+const read = key => JSON.parse(localStorage.getItem('pulse.'+key) || '[]')
+const save = (key, data) => localStorage.setItem('pulse.'+key, JSON.stringify(data))
+const library = read('playlists')
+let likes = read('likes'), recent = read('recent'), searches = read('searches')
+let displayed = [], queue = [], index = 0, view, timer
+const current = () => queue[index]
+const page = () => location.hash.slice(1) || 'home'
+
+function notify(message) {
+  $('#message').textContent = message
+  clearTimeout(timer)
+  timer = setTimeout(() => $('#message').textContent='', 5000)
+}
+
+async function api(path, body, signal) {
+  const options = body ? {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)} : {}
+  const res = await fetch('/v1/'+path, {...options,signal})
+  const data = await res.json()
+  if (!res.ok) throw Error(typeof data.detail === 'string' ? data.detail : 'Could not load music. Please try again.')
+  return data
+}
+
+function cover(item, type='') {
+  const src = item?.artwork_url?.replace(/=w\d+-h\d+/, '=w544-h544')
+  const img = src?.startsWith('https://') ? `<img src="${esc(src)}" data-original="${esc(item.artwork_url)}" alt="" loading="lazy">` : ''
+  const seed = [...(item?.id || item?.title || '')].reduce((n,c)=>(n*31+c.codePointAt(0))%359,0)
+  const fallback = item ? `style="--h:${seed};--x:${20+seed%60}%;--y:${15+seed%70}%"` : ''
+  return `<span class="cover ${type}" ${fallback}>${icon(type || 'note')}${img}</span>`
+}
+document.addEventListener('load', e => {
+  if(e.target.matches?.('.cover img')) e.target.classList.add('loaded')
+},true)
+document.addEventListener('error', e => {
+  const image=e.target
+  if(!image.matches?.('.cover img')) return
+  const original=image.dataset.original
+  if(original && image.src!==original) image.src=original
+  else image.remove()
+},true)
+
+function libraryLinks() {
+  const link = (path, image, title, count) => `<a href="#${path}" class="item">${image}<span><b>${esc(title)}</b><small>${countSongs(count)}</small></span></a>`
+  return link('likes',cover(null,'heart'),'Liked Songs',likes.length) +
+    link('recent',cover(null,'recent'),'Recently played',recent.length) +
+    library.map(p=>link('list/'+p.id, cover(p.tracks.find(t=>t.id)),p.name,p.tracks.length)).join('')
+}
+
+function refresh() {
+  $('#saved').innerHTML=libraryLinks()
+  document.querySelectorAll('a[href^="#"]').forEach(a => a.classList.toggle('active',
+    a.hash==='#'+page() || (a.hash==='#search' && page().startsWith('search/'))))
+  document.querySelectorAll('[data-like]').forEach(el=>el.setAttribute('aria-pressed',likes.some(t=>t.id===el.dataset.like)))
+  document.querySelectorAll('[data-track]').forEach(el=>el.classList.toggle('playing',
+    el.dataset.track===current()?.id && (page()!=='queue' || +el.dataset.play===index)))
+}
+
+function likeButton(track) {
+  return track?.id ? `<button class="icon" data-like="${esc(track.id)}" aria-label="Like ${esc(track.title)}">${icon('heart')}</button>` : ''
+}
+
+function now() {
+  const t = current()
+  $('#now').innerHTML = t ? `<div class="item">${cover(t)}<span><b>${esc(t.title)}</b><small>${esc(t.artist)}</small></span></div>${likeButton(t)}` : ''
+  $('#duration').textContent = clock(t?.duration_seconds)
+  refresh()
+}
+
+function rows(tracks) {
+  return tracks.map((t,i)=>`<div class="row">
+    <button class="item" data-play="${i}" data-track="${esc(t.id)}" ${t.id?'':'disabled'}>
+    <span class="number">${i+1}</span>${cover(t)}
+    <span><b>${esc(t.title)}</b><small>${esc(t.artist)}</small></span>
+    <span class="album">${esc(t.album)}</span><time>${t.id?clock(t.duration_seconds):'Unavailable'}</time></button>
+    ${likeButton(t)}</div>`).join('')
+}
+
+function shelf(title, items, kind) {
+  if (!items?.length) return ''
+  const cards = items.map((t,i)=>{
+    const name = t.name || t.title
+    const subtitle = t.artist || t.description || (kind==='artists'?'Artist':'Playlist')
+    const tag = kind==='songs' ? 'button' : 'a'
+    const action = tag==='button' ? `data-play="${i}" data-track="${esc(t.id)}"` : `href="#${kind}/${encodeURIComponent(t.id)}"`
+    return `<${tag} ${action} class="card ${kind}">${cover(t)}<b>${esc(name)}</b><small>${esc(subtitle)}</small></${tag}>`
+  }).join('')
+  return `<section class="shelf"><div class="heading"><h2>${title}</h2>
+    <button class="icon" data-step="-1" aria-label="Scroll left">${icon('back')}</button>
+    <button class="icon" data-step="1" aria-label="Scroll right">${icon('forward')}</button></div>
+    <div class="cards">${cards}</div></section>`
+}
+
+function hero(tracks) {
+  // A continuous ribbon of sine waves, drawn at the viewport's native resolution.
+  const paths = Array.from({length:76},(_,i)=>{
+    const t=i/75
+    return `<path d="M 0 220 C 190 205 330 ${110+235*t} 500 ${175-55*t} S 690 ${228+70*t} 840 ${152-62*t} S 1000 ${180+200*t} 1160 110" stroke="hsl(${145+24*t} 90% ${48+t*28}%)"/>`
+  }).join('')
+  const subtitle = [...new Set(tracks.map(t=>t.artist.split(',')[0]))].slice(0,3).join(', ')
+  return `<section class="hero">
+    <svg viewBox="0 0 1100 300" preserveAspectRatio="none" aria-hidden="true" fill="none" stroke-width="1.1">${paths}</svg>
+    <div><strong>${icon('wave')} PULSE MIX</strong><h1>Daily Mix</h1>
+    <p>${esc(subtitle)} and more</p>
+    <button class="green pill" data-play="0">${icon('play')} Play mix</button>
+    <a class="pill outline" href="#mix">View songs</a></div></section>`
+}
+
+function trackList(name, tracks, extra='') {
+  displayed=tracks
+  const start=tracks.findIndex(t=>t.id)
+  return `<h1>${esc(name)}</h1><div class="actions">
+    ${start<0?'':`<button class="green pill" data-play="${start}">${icon('play')} Play</button>`}
+    <span>${countSongs(tracks.length)}</span>${extra}</div>`+
+    (rows(tracks)||'<p>Nothing here yet. <a href="#search">Find music</a></p>')
+}
+
+async function render() {
+  view?.abort()
+  view = new AbortController()
+  const signal=view.signal
+  const get=path=>api('catalog/'+path,null,signal)
+  const [route,id]=page().split('/')
+  displayed=[]
+  $('main').scrollTop=0
+  query.value=''
+  content.innerHTML='<div class="loading" role="status">Loading music…</div>'
+  refresh()
+  try {
+    let html
+    if(route==='search') {
+      query.value=decodeURIComponent(id || '')
+      if(!id) {
+        query.focus()
+        html='<h2>Recent searches</h2>'+(searches.map(q=>`<a class="item" href="#search/${encodeURIComponent(q)}">${icon('recent')}${esc(q)}</a>`).join('') || '<p>Search for a song, album or artist.</p>')
+      } else {
+        const data=await get('search?q='+encodeURIComponent(query.value))
+        displayed=data.tracks
+        html=(displayed.length?'<h2>Songs</h2>'+rows(displayed):'')+
+          shelf('Albums & playlists',data.collections,'collections')+shelf('Artists',data.artists,'artists')
+        if(!html) html='<h2>No results found</h2><p>Try a different song or artist.</p>'
+      }
+    } else if(route==='library') {
+      html='<h1>Your Library</h1><div class="links">'+libraryLinks()+'</div>'
+    } else if(route==='list') {
+      const list=library.find(p=>p.id===id)
+      if(!list) throw Error('Playlist not found in this browser.')
+      html=trackList(list.name,list.tracks,'<button class="pill outline" id="remove">Remove playlist</button>')
+    } else if(['likes','recent','queue'].includes(route)) {
+      html=trackList(...({likes:['Liked Songs',likes],recent:['Recently played',recent],queue:['Play queue',queue]})[route])
+    } else if(['collections','artists'].includes(route)) {
+      const data=await get(route+'/'+encodeURIComponent(id))
+      html=trackList(data.artist?.name || data.collection.title,data.tracks)+shelf('Releases',data.collections,'collections')
+    } else {
+      const data=await get('home')
+      displayed=data.tracks
+      html=route==='mix'? trackList('Daily Mix',displayed) :
+        (displayed.length?hero(displayed):'')+shelf('Trending now',displayed,'songs')+
+        shelf('Popular playlists',data.playlists,'collections')+shelf('Albums',data.albums,'collections')
+      if(!html) throw Error('The catalog is empty. Please try again.')
+      if(!current() && displayed.length) { queue=displayed; now() }
+    }
+    content.innerHTML=html
+    refresh()
+  } catch(error) {
+    if(!signal.aborted) content.innerHTML=`<p>${esc(error.message)}</p><button class="pill" id="retry">Try again</button>`
+  }
+}
+
+$('#search').onsubmit=e=>{
+  e.preventDefault()
+  const q=query.value.trim()
+  if(q.length<2) return notify('Enter at least two characters.')
+  searches=[q,...searches.filter(s=>s!==q)].slice(0,12)
+  save('searches',searches)
+  location.hash='search/'+encodeURIComponent(q)
+}
+$('#back').onclick=()=>history.back()
+$('#forward').onclick=()=>history.forward()
+window.addEventListener('hashchange',render)
+
+document.addEventListener('click',e=>{
+  const btn=e.target.closest('button')
+  if(!btn) return
+  if(btn.dataset.step) {
+    const cards=btn.closest('section').querySelector('.cards')
+    cards.scrollBy({left:Number(btn.dataset.step)*cards.clientWidth,behavior:'smooth'})
+  } else if(btn.dataset.play!=null) {
+    queue=displayed
+    play(Number(btn.dataset.play))
+  } else if(btn.dataset.like) {
+    const id=btn.dataset.like
+    const track=[...displayed,current()].find(t=>t?.id===id)
+    likes=likes.some(t=>t.id===id)?likes.filter(t=>t.id!==id):[track,...likes]
+    save('likes',likes)
+    if(['likes','library'].includes(page())) render()
+    else refresh()
+  } else if(btn.id==='retry') render()
+  else if(btn.id==='remove' && confirm('Remove this playlist from this browser?')) {
+    const i=library.findIndex(p=>'list/'+p.id===page())
+    if(i>=0) library.splice(i,1)
+    save('playlists',library)
+    location.hash='library'
+  }
+})
+
+async function play(i) {
+  index=i
+  now()
+  const src='/v1/catalog/tracks/'+encodeURIComponent(current().id)+'/stream'
+  if(audio.getAttribute('src')!==src) audio.src=src
+  try { await audio.play() }
+  catch(e) { if(e.name!=='AbortError') notify('Unable to play this song. Try another track.') }
+}
+
+function move(direction,auto=false) {
+  const ids=queue.flatMap((song,i)=>song.id?[i]:[])
+  if(!ids.length) return
+  const next=ids.indexOf(index)+direction
+  if($('#shuffle').ariaPressed==='true' && ids.length>1) {
+    const choices=ids.filter(i=>i!==index)
+    play(choices[Math.floor(Math.random()*choices.length)])
+  } else if(!auto || next<ids.length) play(ids[(next+ids.length)%ids.length])
+}
+
+$('#toggle').onclick=()=>current()?audio.paused?play(index):audio.pause():location.hash='home'
+$('#next').onclick=()=>move(1)
+$('#prev').onclick=()=>audio.currentTime>4?audio.currentTime=0:move(-1)
+$('#shuffle').onclick=e=>e.currentTarget.ariaPressed=String(e.currentTarget.ariaPressed!=='true')
+$('#repeat').onclick=e=>{audio.loop=!audio.loop;e.currentTarget.ariaPressed=String(audio.loop)}
+audio.onended=()=>move(1,true)
+audio.onplaying=()=>{
+  const t=current()
+  recent=[t,...recent.filter(r=>r.id!==t.id)].slice(0,50)
+  save('recent',recent)
+  refresh()
+}
+audio.onplay=audio.onpause=()=>{
+  $('#toggle').innerHTML=icon(audio.paused?'play':'pause')
+  $('#toggle').ariaLabel=audio.paused?'Play':'Pause'
+}
+function fill(input) {
+  input.style.setProperty('--fill',(input.value/input.max*100)+'%')
+}
+audio.ontimeupdate=audio.ondurationchange=()=>{
+  $('#elapsed').textContent=clock(audio.currentTime)
+  $('#duration').textContent=clock(audio.duration || current()?.duration_seconds)
+  $('#seek').value=audio.currentTime/audio.duration*100 || 0
+  fill($('#seek'))
+}
+$('#seek').oninput=e=>{if(Number.isFinite(audio.duration)) audio.currentTime=audio.duration*e.target.value/100}
+$('#mute').onclick=()=>audio.muted=!audio.muted
+$('#volume').oninput=e=>{audio.muted=false;audio.volume=Number(e.target.value)}
+audio.onvolumechange=()=>{
+  const silent=audio.muted || !audio.volume
+  $('#volume').value=silent?0:audio.volume
+  fill($('#volume'))
+  $('#mute').innerHTML=icon(silent?'muted':'volume')
+  $('#mute').ariaLabel=silent?'Unmute':'Mute'
+}
+fill($('#volume'))
+
+const dialog=$('dialog'), form=$('#import'), status=$('#status'), progress=$('progress')
+let importing
+document.querySelectorAll('.import').forEach(button=>button.onclick=()=>{
+  status.textContent='Pulse will match songs and save the playlist in this browser.'
+  dialog.showModal()
+  $('#link').focus()
+})
+$('.close').onclick=()=>dialog.close()
+dialog.onclose=()=>importing?.abort()
+
+form.onsubmit=async e=>{
+  e.preventDefault()
+  importing=new AbortController()
+  const {signal}=importing
+  const submit=form.querySelector('[type=submit]')
+  submit.disabled=$('#link').disabled=true
+  status.textContent='Reading the full playlist… Long playlists can take a couple of minutes.'
+  progress.hidden=false
+  progress.removeAttribute('value')
+  try {
+    // Public links omit offset so the website never needs the personal bridge account.
+    const list=await api('imports/spotify',{link:$('#link').value.trim()},signal)
+    if(list.total_items==null || list.visible_items!==list.total_items)
+      throw Error('Could not read the full playlist. No changes saved. Please retry shortly.')
+    if(!list.tracks.length) throw Error('No songs found in this playlist.')
+    const tracks=[]
+    progress.max=list.tracks.length
+    for(let i=0;i<list.tracks.length;i+=4) {
+      progress.value=i
+      status.textContent=`Matching songs… ${i} of ${list.tracks.length}`
+      const batch=await Promise.all(list.tracks.slice(i,i+4).map(async song=>{
+        const match=await api('catalog/match',song,signal)
+        return match.track || song
+      }))
+      tracks.push(...batch)
+    }
+    signal.throwIfAborted()
+    const id=list.playlist_id
+    const next=[{id,name:list.name,tracks},...library.filter(p=>p.id!==id)]
+    save('playlists',next)
+    library.splice(0,library.length,...next)
+    form.reset()
+    dialog.close()
+    if(page()==='list/'+id) render()
+    else location.hash='list/'+id
+    const missing=list.total_items-tracks.filter(t=>t.id).length
+    notify(`Matched ${list.total_items-missing} of ${list.total_items} songs${missing?' • '+missing+' unavailable':''}`)
+  } catch(error) {
+    if(!signal.aborted) status.textContent=error.name==='QuotaExceededError'?'Browser storage is full. Remove a playlist and retry.':error.message
+  } finally {
+    progress.hidden=true
+    submit.disabled=$('#link').disabled=false
+    importing=null
+  }
+}
+render()

@@ -24,7 +24,7 @@ class CatalogCache:
         self._pending = {}
         self._lock = Lock()
 
-    def get(self, key, ttl, load):
+    def get(self, key, ttl, load, *, wait_timeout=12):
         with self._lock:
             now = monotonic()
             cached = self._entries.get(key)
@@ -41,7 +41,7 @@ class CatalogCache:
             if owner:
                 pending = self._pending[key] = Future()
         if not owner:
-            return pending.result(timeout=12)
+            return pending.result(timeout=wait_timeout)
         try:
             value = load()
             with self._lock:

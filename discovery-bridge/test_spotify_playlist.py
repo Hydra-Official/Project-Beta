@@ -49,10 +49,36 @@ class SpotifyPlaylistTest(unittest.TestCase):
         ):
             result = spotify_playlist.public_playlist(self.identifier)
         self.assertEqual(result["name"], "My mixes")
+        self.assertEqual(result["playlist_id"], self.identifier)
         self.assertEqual(result["visible_items"], 100)
         self.assertEqual(result["total_items"], 121)
         self.assertEqual(len(result["tracks"]), 97)
         self.assertEqual(result["tracks"][0], {"title": "A song", "artist": "An artist", "duration_ms": 210_000})
+
+    def test_account_page_preserves_track_order_and_counts_unavailable_items(self):
+        def song(name):
+            return {"name": name, "type": "track", "artists": [{"name": "Artist"}], "duration_ms": 200000}
+
+        with patch.object(spotify_playlist, "PlaylistSession") as factory:
+            session = factory.return_value.__enter__.return_value
+            metadata, page = MagicMock(), MagicMock()
+            metadata.json.return_value = {"name": "Long mix", "snapshot_id": "v1"}
+            page.json.return_value = {
+                "offset": 100, "total": 205,
+                "items": [{"item": song("First")}, {"item": None}, {"track": song("Second")}],
+            }
+            session.get.side_effect = [metadata, page]
+            result = spotify_playlist.account_page(self.identifier, "test", 100)
+            self.assertEqual(session.get.call_args.kwargs["params"], {"offset": 100, "limit": 50})
+            self.assertEqual(result["next_offset"], 103)
+            self.assertEqual(result["visible_items"], 3)
+            self.assertEqual([track["title"] for track in result["tracks"]], ["First", "Second"])
+
+    def test_video_matching_requires_artist_title_and_duration(self):
+        video = {"videoId": "abc123DEF45", "title": "Singer - Song (Lyrics)", "duration_seconds": 183}
+        self.assertIsNotNone(spotify_playlist.video_match("Song", "Singer", 182000, [video]))
+        self.assertIsNone(spotify_playlist.video_match("Song", "Someone else", 182000, [video]))
+        self.assertIsNone(spotify_playlist.video_match("Song", "Singer", 205000, [video]))
 
     def test_matches_remasters_and_rejects_wrong_recordings(self):
         studio = {"videoId": "abc123DEF45", "title": "Coeur d’Or", "artists": [{"name": "Beyoncé"}], "duration_seconds": 210}

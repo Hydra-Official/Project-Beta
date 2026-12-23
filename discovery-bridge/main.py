@@ -1,6 +1,8 @@
 """Serve Pulse's online catalog and audio."""
 
 from contextlib import asynccontextmanager
+from pathlib import Path
+from fastapi.staticfiles import StaticFiles
 import logging
 from subprocess import CalledProcessError, TimeoutExpired
 from typing import Annotated
@@ -8,9 +10,12 @@ from typing import Annotated
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 from requests import HTTPError
+from spotipy.exceptions import SpotifyOauthError
 
 import catalog
 import spotify_playlist
+import spotify_public
+import spotify_account
 from audio import AudioCache, AudioCacheBusy, AudioUnavailable, LeasedFileResponse
 
 
@@ -64,6 +69,7 @@ def artist(identifier: str, request: Request, response: Response):
 
 class SpotifyLink(BaseModel):
     link: str = Field(min_length=1, max_length=2048)
+    offset: int | None = Field(default=None, ge=0)
 
 
 class TrackToMatch(BaseModel):
@@ -73,13 +79,29 @@ class TrackToMatch(BaseModel):
 
 
 @app.post("/v1/imports/spotify")
-def spotify_import(body: SpotifyLink, request: Request):
+def spotify_import(body: SpotifyLink, request: Request, response: Response):
     try:
         identifier = spotify_playlist.playlist_id(body.link)
+        if body.offset is not None:
+            response.headers["Cache-Control"] = "no-store"
+            local = request.client and request.client.host in ("127.0.0.1", "::1")
+            token = spotify_account.access_token() if local else None
+            if token:
+                try:
+                    return spotify_playlist.account_page(identifier, token, body.offset)
+                except HTTPError as error:
+                    if error.response.status_code == 401:
+                        raise HTTPException(401, "Reconnect Spotify") from error
+                    if error.response.status_code not in (403, 404) or body.offset:
+                        raise
+            if body.offset:
+                raise HTTPException(401, "Reconnect Spotify")
         contents, _ = request.app.state.catalog.get(
-            ("spotify-playlist", identifier), 180, lambda: spotify_playlist.public_playlist(identifier),
+            ("spotify-playlist", identifier), 180, lambda: spotify_public.complete_public_playlist(identifier), wait_timeout=135,
         )
         return contents
+    except SpotifyOauthError as error:
+        raise HTTPException(401, "Reconnect Spotify") from error
     except spotify_playlist.InvalidPlaylistLink as error:
         raise HTTPException(status_code=400, detail="Paste a Spotify playlist link") from error
     except spotify_playlist.PlaylistUnavailable as error:
@@ -117,3 +139,7 @@ def stream(video_id: str, request: Request):
         logger.warning("Could not prepare audio (%s)", type(error).__name__)
         raise HTTPException(status_code=502, detail="Could not load audio") from error
     return LeasedFileResponse(lease)
+
+
+# Register after the API so the player and mobile client use the same endpoints.
+app.mount("/", StaticFiles(directory=Path(__file__).with_name("web"), html=True), name="player")

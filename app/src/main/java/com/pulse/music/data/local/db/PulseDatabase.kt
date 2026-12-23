@@ -13,7 +13,7 @@ import androidx.room.RoomDatabase
         LyricsEntity::class,
         ArtworkCacheEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class PulseDatabase : RoomDatabase() {

@@ -1,6 +1,6 @@
 # Pulse catalog bridge
 
-The bridge supplies online search, albums, artists, and audio. The Android app streams through its native player and retains a bounded cache for replay.
+The bridge serves the Pulse web player and the Android catalog API on the same port. Both players use the bridge for music search, streams and Spotify playlist imports. Web playlists, likes and history live in browser storage. Android keeps its own library on the device. The libraries do not sync.
 
 ## Run locally
 
@@ -9,10 +9,13 @@ Run from the repository root with Python 3.11 or later and a current Node.js rel
 ```sh
 python -m venv .venv
 .venv/bin/python -m pip install -r discovery-bridge/requirements.txt
+.venv/bin/python -m playwright install chromium
 .venv/bin/python -m uvicorn main:app --app-dir discovery-bridge --host 127.0.0.1 --port 8767
 ```
 
-Connect the phone with USB debugging and install the debug build.
+Open [Pulse in your browser](http://127.0.0.1:8767/). The web player is served directly from `discovery-bridge/web` and needs no frontend build. On Linux systems missing browser libraries, use `python -m playwright install --with-deps chromium` in the virtual environment.
+
+For Android, connect the phone with USB debugging and install the debug build.
 
 ```sh
 adb reverse tcp:8767 tcp:8767
@@ -23,7 +26,17 @@ Debug builds use the local bridge by default. If the phone disconnects, run the 
 
 ## Spotify playlist import
 
-In Your Library, tap **+ → Import from Spotify** and paste a public playlist link. The bridge reads up to 100 items from the public playlist and matches songs to the Pulse catalog by title, artist, and duration. Pulse saves the matches in playlist order and reports how many items were skipped. Private playlists require account access.
+Choose **Import playlist** on the website or **Your Library → + → Import from Spotify** on Android. Paste a public playlist link. The bridge reads metadata over HTTPS. If the preview is incomplete, Playwright opens the public playlist in headless Chromium and reads the numbered rows in order. Only one browser import runs at a time per bridge process. Allow a few minutes for large playlists. If the browser cannot finish, Android can retry using System WebView. The website reports an incomplete list and leaves saved playlists unchanged. Importing the same playlist again on the website updates its saved copy.
+
+### Optional private playlists on Android
+
+Connect the owner’s Spotify account on the personal bridge.
+
+1. Register a Web API app in the [Spotify dashboard](https://developer.spotify.com/dashboard) with the exact redirect URI `http://127.0.0.1:8768/callback`.
+2. From the repository root, run `.venv/bin/python discovery-bridge/spotify_account.py YOUR_CLIENT_ID` using the bridge environment. Approve read access in the browser.
+3. Paste the link in Pulse. The bridge reads successive pages for playlists Spotify allows the account to access. Public links remain available when the account lacks access.
+
+The account connection is for a personal loopback bridge. Keep it off shared reverse proxies. Credentials are stored under `~/.config/pulse-bridge/`. To disconnect, revoke the app in Spotify and remove the local `spotify-client-id` file. Pulse keeps repeated songs in order and labels unmatched songs as unavailable. Playback skips unavailable entries.
 
 ## Cache
 

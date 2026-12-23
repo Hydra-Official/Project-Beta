@@ -49,7 +49,7 @@ interface CatalogApi {
 }
 
 @Serializable
-data class SpotifyPlaylistLink(val link: String)
+data class SpotifyPlaylistLink(val link: String, val offset: Int)
 
 @Serializable
 data class SpotifyPlaylist(
@@ -57,6 +57,9 @@ data class SpotifyPlaylist(
     val tracks: List<ImportTrackMetadata>,
     @SerialName("visible_items") val visibleItems: Int,
     @SerialName("total_items") val totalItems: Int? = null,
+    @SerialName("next_offset") val nextOffset: Int? = null,
+    @SerialName("playlist_id") val playlistId: String? = null,
+    val snapshot: String? = null,
 )
 
 @Serializable

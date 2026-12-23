@@ -132,7 +132,7 @@ fun TrackRow(
                     }
                 }
                 Text(
-                    text = track.artistName,
+                    text = if (track.isPlayable) track.artistName else "Unavailable · ${track.artistName}",
                     style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
                     color = PulseTextSecondary,
                     maxLines = 1,

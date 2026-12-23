@@ -77,25 +77,59 @@ class CatalogRepositoryTest {
 
     @Test
     fun `playlist importer keeps playable tracks in order and counts skipped items`() = runTest {
-        val importer = PlaylistImporter(OnlineCatalog(FakeApi(), "https://catalog.example.com/".toHttpUrl()))
+        val importer = PlaylistImporter(OnlineCatalog(FakeApi(), "https://catalog.example.com/".toHttpUrl())) { preview ->
+            assertEquals(5, preview.visibleItems)
+            preview.copy(tracks = preview.tracks + ImportTrackMetadata("Another song", "Online artist"),
+                visibleItems = 6, totalItems = 6)
+        }
         val progress = mutableListOf<Pair<Int, Int>>()
         val result = importer.matchSpotifyPlaylist("spotify:playlist:example") { done, total ->
             progress += done to total
         }
         assertEquals("A playlist", result.name)
-        assertEquals(listOf("Moonlight", "Another song"), result.tracks.map(Track::title))
+        assertEquals(listOf("Moonlight", "Missing", "Another song", "Moonlight", "Another song"), result.tracks.map(Track::title))
         assertEquals("pulsemusic://catalog/abc123DEF45", result.tracks.first().streamUrl)
         assertEquals(1, result.unmatched)
-        assertEquals(1, result.duplicates)
+        assertFalse(result.tracks[1].isPlayable)
         assertEquals(1, result.unsupported)
-        assertEquals(4, result.inaccessible)
-        assertEquals(listOf(0 to 4, 4 to 4), progress)
+        assertEquals(0, result.inaccessible)
+        assertEquals(listOf(0 to 5, 4 to 5, 5 to 5), progress)
     }
 
     private fun repository(api: CatalogApi?) = DefaultCatalogRepository(
         OnlineCatalog(api, "https://catalog.example.com/".toHttpUrl()),
         FakeLibraryRepository(listOf(local)),
     )
+
+    @Test
+    fun `reads all pages and keeps every occurrence in order`() = runTest {
+        val offsets = mutableListOf<Int>()
+        val api = object : CatalogApi by FakeApi() {
+            override suspend fun spotifyPlaylist(request: SpotifyPlaylistLink): SpotifyPlaylist {
+                offsets += request.offset
+                val end = minOf(request.offset + 50, 205)
+                return SpotifyPlaylist(
+                    name = "Long playlist",
+                    tracks = (request.offset until end).map { ImportTrackMetadata("Song $it", "Artist") },
+                    visibleItems = end - request.offset,
+                    totalItems = 205,
+                    nextOffset = end.takeIf { it < 205 },
+                    snapshot = "version1",
+                    playlistId = "example",
+                )
+            }
+
+            override suspend fun matchTrack(track: ImportTrackMetadata) =
+                CatalogTrackMatch(remote.copy(title = track.title))
+        }
+        val importer = PlaylistImporter(OnlineCatalog(api, "https://catalog.example.com/".toHttpUrl())) {
+            error("Account pagination should skip public rendering")
+        }
+        val playlist = importer.matchSpotifyPlaylist("spotify:playlist:example") { _, _ -> }
+        assertEquals(listOf(0, 50, 100, 150, 200), offsets)
+        assertEquals((0 until 205).map { "Song $it" }, playlist.tracks.map(Track::title))
+        assertEquals(0, playlist.inaccessible)
+    }
 
     private inner class FakeApi : CatalogApi {
         override suspend fun search(query: String) = CatalogSearch(tracks = listOf(remote))

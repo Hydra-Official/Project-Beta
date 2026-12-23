@@ -98,7 +98,7 @@ class LibraryRepositoryTest {
         assertEquals(listOf("audius:b"), repo.observePlaylistTracks(playlistId).first().map { it.id })
 
         val newPlaylist = repo.createPlaylistWithTracks("Imported", listOf(trackB, trackA, trackB))
-        assertEquals(listOf("audius:b", "audius:a"), repo.observePlaylistTracks(newPlaylist).first().map { it.id })
+        assertEquals(listOf("audius:b", "audius:a", "audius:b"), repo.observePlaylistTracks(newPlaylist).first().map { it.id })
         assertEquals(listOf("audius:b"), repo.observePlaylistTracks(playlistId).first().map { it.id })
 
         repo.deletePlaylist(playlistId)

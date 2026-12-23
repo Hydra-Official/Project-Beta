@@ -16,7 +16,7 @@ PLAYLIST_PATH = re.compile(
     rf"/(?:intl-[a-zA-Z-]+/)?(?:embed/|user/[^/]+/)?playlist/({PLAYLIST_ID})/?"
 )
 SHORT_LINK_HOSTS = {"spotify.link", "spoti.fi", "spotify.app.link"}
-PUBLIC_TRACK_LIMIT = 100
+PUBLIC_PAGE_SIZE = 100
 MAX_PAGE_BYTES = 3_000_000
 FEATURING = re.compile(r"\s*[\[(]\s*(?:feat\.?|ft\.?)\s+[^\])]+[\])]|\s+(?:feat\.?|ft\.?)\s+.*$", re.IGNORECASE)
 REMASTER = re.compile(
@@ -128,14 +128,14 @@ def public_playlist(identifier):
         rows = entity.get("trackList")
         if not isinstance(rows, list):
             raise ValueError("Spotify returned a playlist without its track list")
-        visible = min(len(rows), PUBLIC_TRACK_LIMIT)
+        visible = len(rows)
         total = len(rows)
-        if total == PUBLIC_TRACK_LIMIT:
+        if total >= PUBLIC_PAGE_SIZE:
             total = public_total(session, identifier, uri)
             if total is not None:
                 total = max(visible, total)
     tracks = []
-    for row in rows[:visible]:
+    for row in rows:
         if not isinstance(row, dict) or not (row.get("uri") or "").startswith("spotify:track:"):
             continue
         title = (row.get("title") or "").strip()
@@ -151,13 +151,57 @@ def public_playlist(identifier):
     return {
         "name": (entity.get("name") or "Imported playlist").strip()[:255] or "Imported playlist",
         "tracks": tracks,
+        "playlist_id": identifier,
         "visible_items": visible,
         "total_items": total,
     }
 
 
+def account_page(identifier, token, offset):
+    url = f"https://api.spotify.com/v1/playlists/{identifier}"
+    with PlaylistSession() as session:
+        session.headers["Authorization"] = f"Bearer {token}"
+        metadata = session.get(url, params={"fields": "name,snapshot_id"})
+        metadata.raise_for_status()
+        details = metadata.json()
+        response = session.get(f"{url}/items", params={"limit": 50, "offset": offset})
+        response.raise_for_status()
+        page = response.json()
+    rows = page["items"]
+    end = offset + len(rows)
+    total = page["total"]
+    if page["offset"] != offset or end > total or (end < total and not rows):
+        raise ValueError("Incomplete Spotify page")
+    tracks = []
+    for row in rows:
+        if not row:
+            continue
+        song = row.get("item") or row.get("track")
+        if not song or song.get("type") != "track" or not song.get("name"):
+            continue
+        artist = ", ".join(a["name"] for a in song.get("artists") or [] if a and a.get("name"))
+        if artist:
+            duration = song.get("duration_ms")
+            tracks.append({
+                "title": song["name"][:512],
+                "artist": artist[:512],
+                "duration_ms": duration if duration and 0 < duration <= 86_400_000 else None,
+            })
+    return {
+        "name": details["name"] or "Imported playlist",
+        "tracks": tracks,
+        "visible_items": len(rows),
+        "total_items": total,
+        "next_offset": end if end < total else None,
+        "snapshot": details["snapshot_id"],
+        "playlist_id": identifier,
+    }
+
+
 def base_title(title):
-    return FEATURING.sub("", REMASTER.sub("", title)).strip()
+    title = FEATURING.sub("", REMASTER.sub("", title))
+    title = re.sub(r"\s*\(with [^)]+\)", "", title, flags=re.I)
+    return re.sub(r"\s*(?:- |\()from the series .*$", "", title, flags=re.I).strip()
 
 
 def normalized(text):
@@ -169,6 +213,7 @@ def normalized(text):
 def best_match(title, artist, duration_ms, candidates):
     expected_title = normalized(base_title(title))
     supplied_title = normalized(title)
+    artists = {normalized(name) for name in re.split(r",\s+", artist)}
     artist_prefixes = {normalized(artist)}
     artist_prefixes.update(normalized(artist[:match.start()]) for match in re.finditer(r",\s+", artist))
     artist_prefixes.discard("")
@@ -177,9 +222,16 @@ def best_match(title, artist, duration_ms, candidates):
     matches = []
     for candidate in candidates:
         song = catalog.track(candidate)
-        if song is None or normalized(base_title(song["title"])) != expected_title:
+        if song is None:
             continue
-        if not any(normalized(credit.get("name", "")) in artist_prefixes for credit in candidate.get("artists") or []):
+        label = base_title(song["title"])
+        original, separator, romanized = label.partition(" - ")
+        alternate = separator and not original.isascii() and normalized(romanized) == expected_title
+        if normalized(label) != expected_title and not alternate:
+            continue
+        credits = {normalized(credit["name"]) for credit in candidate.get("artists") or [] if credit.get("name")}
+        combined = {normalized(name) for name in song["artist"].split(" & ")}
+        if not credits.intersection(artist_prefixes) and not (combined <= artists and duration_ms and song["duration_seconds"]):
             continue
         seconds = song["duration_seconds"]
         difference = abs(seconds * 1000 - duration_ms) if duration_ms and seconds else None
@@ -189,7 +241,35 @@ def best_match(title, artist, duration_ms, candidates):
     return min(matches, key=lambda entry: entry[0], default=(None, None))[1]
 
 
+def video_match(title, artist, duration_ms, candidates):
+    if not duration_ms:
+        return None
+    primary = normalized(artist.split(", ")[0])
+    expected = normalized(base_title(title))
+    if not primary or not expected:
+        return None
+    for item in candidates:
+        song = catalog.track(item)
+        if not song or not song["duration_seconds"] or abs(song["duration_seconds"] * 1000 - duration_ms) > 3000:
+            continue
+        label = re.sub(r"\((?:lyrics?|official audio|official music video)\)", "", song["title"], flags=re.I)
+        label = normalized(base_title(label))
+        artist_in_title = label in {f"{primary} {expected}", f"{expected} {primary}"}
+        if artist_in_title or (label == expected and normalized(song["artist"].split(", ")[0]) == primary):
+            return {**song, "title": title, "artist": artist, "artist_id": None}
+    return None
+
+
 def match_track(title, artist, duration_ms):
-    query = f"{base_title(title)} {artist}"[:160].strip()
-    candidates = catalog.with_catalog(lambda client: client.search(query, filter="songs", limit=12))
-    return {"track": best_match(title, artist, duration_ms, candidates)}
+    artist = " ".join(artist.split())
+    def lookup(client):
+        queries = [f"{base_title(title)} {artist}", f"{title} {artist.split(', ')[0]}"]
+        for query in dict.fromkeys(q[:160].strip() for q in queries):
+            candidates = client.search(query, filter="songs", limit=12)
+            match = best_match(title, artist, duration_ms, candidates)
+            if match:
+                return match
+        videos = client.search(queries[-1][:160], filter="videos", limit=10)
+        return video_match(title, artist, duration_ms, videos)
+
+    return {"track": catalog.with_catalog(lookup)}
