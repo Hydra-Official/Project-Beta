@@ -15,11 +15,11 @@ python -m venv .venv
 
 Open [Pulse in your browser](http://127.0.0.1:8767/). The web player is served directly from `discovery-bridge/web` and needs no frontend build. On Linux systems missing browser libraries, use `python -m playwright install --with-deps chromium` in the virtual environment.
 
-For Android, connect the phone with USB debugging and install the debug build.
+For Android, install the [Pulse APK](https://github.com/Hydra-Official/Project-Beta/releases/download/v1.0.0-preview.1/Pulse-Android.apk) or build it from source. Connect the phone with USB debugging to reach the local bridge.
 
 ```sh
 adb reverse tcp:8767 tcp:8767
-./gradlew :app:installDebug
+./gradlew :app:installDebug  # Only when building from source
 ```
 
 Debug builds use the local bridge by default. If the phone disconnects, run the reverse command again after reconnecting. For access away from the laptop, host the bridge over HTTPS and set `PULSE_CATALOG_URL` to its base URL when building.
