@@ -8,6 +8,7 @@ import unittest
 
 from fastapi import HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
+from starlette.requests import ClientDisconnect
 from unittest.mock import patch
 from subprocess import Popen, DEVNULL
 import os
@@ -100,6 +101,21 @@ class UserAudioTest(unittest.IsolatedAsyncioTestCase):
                 self.audio.create(filename, size)
         with self.assertRaises(HTTPException):
             self.audio.stream("../escape", SimpleNamespace(headers={}))
+
+    async def test_client_disconnect_cancels_upload_without_a_server_error(self):
+        identifier = self.audio.create("interrupted.wav", 8)["id"]
+
+        async def interrupted():
+            yield b"RIFF"
+            raise ClientDisconnect()
+
+        with self.assertRaises(HTTPException) as failure:
+            await self.audio.upload(identifier, SimpleNamespace(stream=interrupted))
+        self.assertEqual(failure.exception.status_code, 400)
+        self.assertEqual(list(Path(self.folder.name).iterdir()), [])
+        with self.assertRaises(HTTPException) as missing:
+            self.audio.stream(identifier, SimpleNamespace(method="GET", headers={}))
+        self.assertEqual(missing.exception.status_code, 404)
 
     async def test_failed_upload_cannot_leave_a_playable_file(self):
         created = self.audio.create("broken.wav", 8)

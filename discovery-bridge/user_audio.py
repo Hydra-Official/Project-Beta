@@ -12,6 +12,7 @@ import secrets
 
 from fastapi import HTTPException, Request
 from fastapi.responses import FileResponse, Response, StreamingResponse
+from starlette.requests import ClientDisconnect
 
 
 MIME = {".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".ogg": "audio/ogg",
@@ -113,13 +114,15 @@ class UserAudio:
                 self.pending.pop(identifier)
                 self.condition.notify_all()
             return {"id": identifier, "size": received, "sha256": digest.hexdigest()}
-        except BaseException:
+        except BaseException as error:
             with self.condition:
                 entry.failed = True
                 self.condition.notify_all()
                 self.pending.pop(identifier, None)
             entry.path.unlink(missing_ok=True)
             metadata.unlink(missing_ok=True)
+            if isinstance(error, ClientDisconnect):
+                raise HTTPException(400, "Upload interrupted") from error
             raise
 
     def stream(self, identifier: str, request: Request):
