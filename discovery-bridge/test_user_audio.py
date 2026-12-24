@@ -35,7 +35,7 @@ class UserAudioTest(unittest.IsolatedAsyncioTestCase):
             await second.wait()
             yield b"DATA"
 
-        request = SimpleNamespace(stream=body, headers={"range": "bytes=0-"})
+        request = SimpleNamespace(method="GET", stream=body, headers={"range": "bytes=0-"})
         upload = asyncio.create_task(self.audio.upload(created["id"], request))
         await first.wait()
         response = self.audio.stream(created["id"], request)
@@ -53,6 +53,27 @@ class UserAudioTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["size"], 8)
         self.assertIsInstance(self.audio.stream(created["id"], request), FileResponse)
 
+    async def test_upload_finishes_between_range_request_and_first_read(self):
+        identifier = self.audio.create("recording.wav", 8)["id"]
+
+        async def body():
+            yield b"RIFFDATA"
+
+        request = SimpleNamespace(method="GET", headers={"range": "bytes=2-5"})
+        response = self.audio.stream(identifier, request)
+        await self.audio.upload(identifier, SimpleNamespace(stream=body))
+        self.assertEqual(response.status_code, 206)
+        self.assertEqual(b"".join([chunk async for chunk in response.body_iterator]), b"FFDA")
+
+    async def test_pending_head_returns_headers_without_waiting_for_upload(self):
+        identifier = self.audio.create("recording.wav", 8)["id"]
+        request = SimpleNamespace(method="HEAD", headers={"range": "bytes=4-"})
+        response = self.audio.stream(identifier, request)
+        self.assertEqual(response.status_code, 206)
+        self.assertEqual(response.headers["content-range"], "bytes 4-7/8")
+        self.assertEqual(response.headers["content-length"], "4")
+        self.assertEqual(response.body, b"")
+
     async def test_pending_upload_can_seek_to_a_later_chunk(self):
         created = self.audio.create("recording.wav", 8)
         ready = asyncio.Event()
@@ -64,7 +85,7 @@ class UserAudioTest(unittest.IsolatedAsyncioTestCase):
 
         upload = asyncio.create_task(self.audio.upload(created["id"], SimpleNamespace(stream=body)))
         await asyncio.sleep(0)
-        response = self.audio.stream(created["id"], SimpleNamespace(headers={"range": "bytes=4-7"}))
+        response = self.audio.stream(created["id"], SimpleNamespace(method="GET", headers={"range": "bytes=4-7"}))
         self.assertEqual(response.headers["content-length"], "4")
         task = asyncio.create_task(anext(response.body_iterator))
         await asyncio.sleep(.02)

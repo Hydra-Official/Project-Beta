@@ -6,12 +6,12 @@ from hmac import new as hmac_new
 from json import dumps, loads
 from pathlib import Path
 from threading import Condition, Lock
-from time import monotonic, time
+from time import time
 import re
 import secrets
 
 from fastapi import HTTPException, Request
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
 
 
 MIME = {".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".ogg": "audio/ogg",
@@ -89,6 +89,7 @@ class UserAudio:
                 raise HTTPException(404, "Upload unavailable")
             entry.received = -1  # Reserve this upload before awaiting a body chunk.
         received = 0
+        metadata = self.root / f"{identifier}.json"
         try:
             digest = sha256()
             with entry.path.open("wb") as output:
@@ -105,10 +106,11 @@ class UserAudio:
             if received != entry.size:
                 raise HTTPException(400, "Incomplete audio upload")
             destination = entry.path.with_suffix("")
-            entry.path.replace(destination)
-            (self.root / f"{identifier}.json").write_text(dumps({"name": entry.name, "size": received}))
+            metadata.write_text(dumps({"name": entry.name, "size": received}))
             with self.condition:
+                entry.path.replace(destination)
                 entry.done = True
+                self.pending.pop(identifier)
                 self.condition.notify_all()
             return {"id": identifier, "size": received, "sha256": digest.hexdigest()}
         except BaseException:
@@ -117,13 +119,13 @@ class UserAudio:
                 self.condition.notify_all()
                 self.pending.pop(identifier, None)
             entry.path.unlink(missing_ok=True)
+            metadata.unlink(missing_ok=True)
             raise
 
     def stream(self, identifier: str, request: Request):
         with self.condition:
             entry = self.pending.get(identifier)
-            completed = entry.done if entry else False
-        if entry is None or completed:
+        if entry is None:
             path = self._path(identifier)
             return FileResponse(path, media_type=MIME[path.suffix], headers={"Cache-Control": "private, no-store"})
 
@@ -143,15 +145,20 @@ class UserAudio:
                 raise HTTPException(416, "Byte range outside audio file")
 
         def chunks():
-            deadline = monotonic() + 120
             offset = first
-            with entry.path.open("rb") as source:
+            # The response may start iterating after the upload has been renamed.
+            with self.condition:
+                if entry.failed:
+                    return
+                path = entry.path.with_suffix("") if entry.done else entry.path
+                source = path.open("rb")
+            with source:
                 source.seek(first)
                 while offset <= last:
                     with self.condition:
                         self.condition.wait_for(
                             lambda: entry.received > offset or entry.failed or entry.done,
-                            timeout=max(0, deadline - monotonic()),
+                            timeout=120,
                         )
                         available, failed = entry.received, entry.failed
                     if failed or available <= offset:
@@ -166,8 +173,11 @@ class UserAudio:
                    "Content-Length": str(last + 1 - first)}
         if range_header:
             headers["Content-Range"] = f"bytes {first}-{last}/{entry.size}"
-        return StreamingResponse(chunks(), media_type=MIME[entry.path.with_suffix("").suffix],
-                                 status_code=206 if range_header else 200, headers=headers)
+        media_type = MIME[entry.path.with_suffix("").suffix]
+        status = 206 if range_header else 200
+        if request.method == "HEAD":
+            return Response(media_type=media_type, status_code=status, headers=headers)
+        return StreamingResponse(chunks(), media_type=media_type, status_code=status, headers=headers)
 
     def tracks(self):
         found = []
