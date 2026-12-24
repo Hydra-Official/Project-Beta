@@ -36,6 +36,8 @@ data class LibraryUiState(
 )
 
 sealed interface PlaylistImportState {
+    val busy: Boolean get() = this is Reading || this is Matching || this is Saving
+
     data object Ready : PlaylistImportState
     data object Reading : PlaylistImportState
     data class Matching(val processed: Int, val total: Int) : PlaylistImportState
@@ -117,7 +119,6 @@ class LibraryViewModel @Inject constructor(
                 importState.value = PlaylistImportState.Saving
                 val id = libraryRepository.createPlaylistWithTracks(match.name, match.tracks)
                 importState.value = PlaylistImportState.Complete(id, match)
-                filterFlow.value = LibraryFilter.PLAYLISTS
             } catch (canceled: CancellationException) {
                 throw canceled
             } catch (error: PlaylistImportException) {

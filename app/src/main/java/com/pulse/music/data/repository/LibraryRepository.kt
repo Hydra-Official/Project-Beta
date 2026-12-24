@@ -28,6 +28,7 @@ interface LibraryRepository {
 
     fun observeLikedTrackIds(): Flow<Set<String>>
     fun observeLikedTracks(): Flow<List<Track>>
+    suspend fun saveLiked(track: Track): Boolean
     suspend fun toggleLike(track: Track): Boolean
 
     fun observePlaylists(): Flow<List<UserPlaylist>>
@@ -69,6 +70,13 @@ class DefaultLibraryRepository @Inject constructor(
 
     override fun observeLikedTracks(): Flow<List<Track>> =
         libraryDao.observeLikedTracks().map { rows -> rows.map { it.toDomain() } }
+
+    override suspend fun saveLiked(track: Track): Boolean {
+        if (libraryDao.isTrackLiked(track.id)) return false
+        libraryDao.upsertTrack(track.toEntity())
+        libraryDao.insertLiked(LikedTrackEntity(trackId = track.id, likedAt = System.currentTimeMillis()))
+        return true
+    }
 
     override suspend fun toggleLike(track: Track): Boolean {
         libraryDao.upsertTrack(track.toEntity())

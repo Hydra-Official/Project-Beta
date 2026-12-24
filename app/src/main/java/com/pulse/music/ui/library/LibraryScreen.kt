@@ -102,7 +102,6 @@ fun LibraryScreen(
     onCreatePlaylist: (name: String, description: String) -> Unit,
     playlistImport: PlaylistImportState,
     onImportPlaylist: (String) -> Unit,
-    onClosePlaylistImport: () -> Unit,
     onRenamePlaylist: (playlistId: Long, name: String, description: String) -> Unit,
     onDeletePlaylist: (playlistId: Long) -> Unit,
     onOpenLikedSongs: () -> Unit,
@@ -184,7 +183,8 @@ fun LibraryScreen(
                         },
                     )
                     DropdownMenuItem(
-                        text = { Text("Import from Spotify") },
+                        enabled = !playlistImport.busy,
+                        text = { Text(if (playlistImport.busy) "Import in progress" else "Import from Spotify") },
                         onClick = {
                             showPlaylistActions = false
                             showImportDialog = true
@@ -578,15 +578,13 @@ fun LibraryScreen(
         )
     }
 
-    if (showImportDialog) {
+    if (showImportDialog && !playlistImport.busy) {
         ImportPlaylistDialog(
-            state = playlistImport,
-            onImport = onImportPlaylist,
-            onDismiss = {
-                onClosePlaylistImport()
+            onImport = { link ->
                 showImportDialog = false
+                onImportPlaylist(link)
             },
-            onOpenPlaylist = onOpenPlaylist,
+            onDismiss = { showImportDialog = false },
         )
     }
 
@@ -765,7 +763,6 @@ private fun LibraryScreenPreview() {
             onCreatePlaylist = { _, _ -> },
             playlistImport = PlaylistImportState.Ready,
             onImportPlaylist = {},
-            onClosePlaylistImport = {},
             onRenamePlaylist = { _, _, _ -> },
             onDeletePlaylist = {},
             onOpenLikedSongs = {},

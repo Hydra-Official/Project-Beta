@@ -57,6 +57,7 @@ class LibraryRepositoryTest {
 
         val liked = repo.toggleLike(trackA)
         assertTrue(liked)
+        assertFalse(repo.saveLiked(trackA))
         assertEquals(setOf("audius:a"), repo.observeLikedTrackIds().first())
         assertEquals(listOf("audius:a"), repo.observeLikedTracks().first().map { it.id })
 

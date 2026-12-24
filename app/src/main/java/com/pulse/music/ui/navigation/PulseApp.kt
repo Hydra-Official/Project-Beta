@@ -86,6 +86,7 @@ import com.pulse.music.ui.home.HomeScreen
 import com.pulse.music.ui.home.HomeViewModel
 import com.pulse.music.ui.library.LibraryScreen
 import com.pulse.music.ui.library.LibraryViewModel
+import com.pulse.music.ui.library.ImportProgress
 import com.pulse.music.ui.player.PlayerLayers
 import com.pulse.music.ui.player.PlayerViewModel
 import com.pulse.music.ui.player.QueueBottomSheet
@@ -114,6 +115,7 @@ fun PulseApp(
     playerViewModel: PlayerViewModel = hiltViewModel(),
 ) {
     val navController = rememberNavController()
+    val library: LibraryViewModel = hiltViewModel()
     val snackbarHostState = remember { SnackbarHostState() }
 
     val playback = playerViewModel.playbackState.collectAsStateWithLifecycle()
@@ -242,6 +244,8 @@ fun PulseApp(
                                 val vm: SearchViewModel = hiltViewModel()
                                 val state by vm.uiState.collectAsStateWithLifecycle()
                                 SearchScreen(
+                                    onSave = playerViewModel::saveLiked,
+                                    onQueue = playerViewModel::addToQueue,
                                     modifier = layer,
                                     uiState = state,
                                     playbackState = playbackState,
@@ -266,7 +270,7 @@ fun PulseApp(
                                 )
                             }
                             TopTab.LIBRARY -> {
-                                val vm: LibraryViewModel = hiltViewModel()
+                                val vm = library
                                 val state by vm.uiState.collectAsStateWithLifecycle()
                                 val playlistImport by vm.playlistImport.collectAsStateWithLifecycle()
                                 LaunchedEffect(audioPermissionRevision) {
@@ -281,7 +285,6 @@ fun PulseApp(
                                     onCreatePlaylist = vm::createPlaylist,
                                     playlistImport = playlistImport,
                                     onImportPlaylist = vm::importSpotifyPlaylist,
-                                    onClosePlaylistImport = vm::closePlaylistImport,
                                     onRenamePlaylist = vm::renamePlaylist,
                                     onDeletePlaylist = vm::deletePlaylist,
                                     onOpenSearch = { navigateToTopTab(TopTab.SEARCH) },
@@ -427,13 +430,13 @@ fun PulseApp(
                 }
             }
 
-            // Snackbar floating cleanly above Mini-Player & Bottom Nav
-            SnackbarHost(
-                hostState = snackbarHostState,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = bottomChromeHeight + 8.dp),
-            )
+            Column(Modifier.align(Alignment.BottomCenter).padding(bottom = bottomChromeHeight + 8.dp)) {
+                SnackbarHost(hostState = snackbarHostState)
+                val progress by library.playlistImport.collectAsStateWithLifecycle()
+                ImportProgress(progress, library::closePlaylistImport) { id ->
+                    navController.navigate(UserPlaylistRoute(id))
+                }
+            }
 
             // Floating Spotify Translucent Black-Fade Chrome (Mini-Player + 3-Tab Bottom Bar)
             Column(

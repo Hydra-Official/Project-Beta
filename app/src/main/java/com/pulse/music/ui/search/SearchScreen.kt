@@ -89,6 +89,8 @@ fun SearchScreen(
     onPlayTrack: (Track, List<Track>) -> Unit,
     onToggleLike: (Track) -> Unit,
     onMoreTrack: (Track) -> Unit,
+    onQueue: (Track) -> Unit,
+    onSave: (Track) -> Unit,
     onOpenArtist: (Artist) -> Unit,
     onOpenAlbum: (Album) -> Unit,
     modifier: Modifier = Modifier,
@@ -225,6 +227,8 @@ fun SearchScreen(
                     onPlayTrack = onPlayTrack,
                     onToggleLike = onToggleLike,
                     onMoreTrack = onMoreTrack,
+                    onQueue = onQueue,
+                    onSave = onSave,
                     onOpenArtist = onOpenArtist,
                     onOpenAlbum = onOpenAlbum,
                 )
@@ -396,6 +400,8 @@ private fun SearchResultsList(
     onPlayTrack: (Track, List<Track>) -> Unit,
     onToggleLike: (Track) -> Unit,
     onMoreTrack: (Track) -> Unit,
+    onQueue: (Track) -> Unit,
+    onSave: (Track) -> Unit,
     onOpenArtist: (Artist) -> Unit,
     onOpenAlbum: (Album) -> Unit,
 ) {
@@ -451,30 +457,34 @@ private fun SearchResultsList(
                 items = if (filter == SearchFilter.ALL) results.tracks.take(10) else results.tracks,
                 key = { "track_${it.id}" },
             ) { track ->
-                TrackRow(
-                    track = track,
-                    isCurrentTrack = playbackState.currentTrack?.id == track.id,
-                    isPlaying = playbackState.isPlaying,
-                    isLiked = track.id in likedTrackIds,
-                    onClick = { onPlayTrack(track, results.tracks) },
-                    onToggleLike = { onToggleLike(track) },
-                    onMoreClick = { onMoreTrack(track) },
-                )
+                SearchSongSwipe(track.id, { onSave(track) }, { onQueue(track) }) {
+                    TrackRow(
+                        track = track,
+                        isCurrentTrack = playbackState.currentTrack?.id == track.id,
+                        isPlaying = playbackState.isPlaying,
+                        isLiked = track.id in likedTrackIds,
+                        onClick = { onPlayTrack(track, results.tracks) },
+                        onToggleLike = { onToggleLike(track) },
+                        onMoreClick = { onMoreTrack(track) },
+                    )
+                }
             }
         }
 
         if (showLocal) {
             item { SearchSectionTitle("On this device") }
             items(results.localTracks, key = { "local_${it.id}" }) { track ->
-                TrackRow(
-                    track = track,
-                    isCurrentTrack = playbackState.currentTrack?.id == track.id,
-                    isPlaying = playbackState.isPlaying,
-                    isLiked = track.id in likedTrackIds,
-                    onClick = { onPlayTrack(track, results.localTracks) },
-                    onToggleLike = { onToggleLike(track) },
-                    onMoreClick = { onMoreTrack(track) },
-                )
+                SearchSongSwipe(track.id, { onSave(track) }, { onQueue(track) }) {
+                    TrackRow(
+                        track = track,
+                        isCurrentTrack = playbackState.currentTrack?.id == track.id,
+                        isPlaying = playbackState.isPlaying,
+                        isLiked = track.id in likedTrackIds,
+                        onClick = { onPlayTrack(track, results.localTracks) },
+                        onToggleLike = { onToggleLike(track) },
+                        onMoreClick = { onMoreTrack(track) },
+                    )
+                }
             }
         }
 
@@ -606,6 +616,8 @@ private fun SearchScreenPreview() {
             onPlayTrack = { _, _ -> },
             onToggleLike = {},
             onMoreTrack = {},
+            onSave = {},
+            onQueue = {},
             onOpenArtist = {},
             onOpenAlbum = {},
         )

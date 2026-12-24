@@ -1,4 +1,18 @@
 const icons = {
+  more:'M4 12h.01M12 12h.01M20 12h.01',
+  add:'M3 6h13M3 12h8M3 18h8M18 11v10m-5-5h10',
+  device:'M6 2h12v20H6ZM11 18h2',
+  album:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM14 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z',
+  artist:'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21a8 7 0 1 1 16 0',
+  check:'m4 12 5 5 11-11',
+  grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  list:'M3 5h1m4 0h13M3 12h1m4 0h13M3 19h1m4 0h13',
+  edit:'m4 16 12-12 4 4-12 12-5 1Zm9-9 4 4',
+  trash:'M3 6h18m-16 0 1 15h12l1-15M9 6V3h6v3M10 10v7m4-7v7',
+  up:'m5 15 7-7 7 7',down:'m5 9 7 7 7-7',
+  expand:'M4 10V4h6m4 0h6v6M4 14v6h6m4 0h6v-6',
+  lyrics:'M10 4a5 5 0 1 1 10 6l-3 3-6-6Zm0 4L3 19l2 2 11-8',
+  settings:'M3 7h4m4 0h10M3 17h10m4 0h4M7 4h4v6H7zM13 14h4v6h-4z',
   home: 'M3 10 12 3l9 7v11h-6v-7H9v7H3Z',
   library:'M4 3v18M9 3v18m5-17 6 16',
   search:'M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-2 6 6 6',
@@ -19,6 +33,6 @@ const icons = {
 }
 export function icon(name) {
   const solid = ['play','pause','next','prev'].includes(name)
-  return `<svg viewBox="0 0 24 24" aria-hidden="true" fill="${solid?'currentColor':'none'}" stroke="currentColor" stroke-width="${solid?1:2}" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[name]}"/></svg>`
+  return `<svg viewBox="0 0 24 24" aria-hidden="true" fill="${solid?'currentColor':'none'}" stroke="currentColor" stroke-width="${solid?1:name==='more'?3.5:2}" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[name]}"/></svg>`
 }
 document.querySelectorAll('[data-icon]').forEach(el => el.innerHTML=icon(el.dataset.icon))

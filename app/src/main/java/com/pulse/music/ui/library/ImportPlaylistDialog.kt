@@ -1,5 +1,12 @@
 package com.pulse.music.ui.library
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Alignment
+import com.pulse.music.ui.theme.PulseGreen
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,92 +26,86 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.pulse.music.ui.theme.PulseError
 import com.pulse.music.ui.theme.PulseSurface
 
 @Composable
 fun ImportPlaylistDialog(
-    state: PlaylistImportState,
     onImport: (String) -> Unit,
     onDismiss: () -> Unit,
-    onOpenPlaylist: (Long) -> Unit,
 ) {
     var link by rememberSaveable { mutableStateOf("") }
     val focusManager = LocalFocusManager.current
-    val result = state as? PlaylistImportState.Complete
-    val canEnterLink = state == PlaylistImportState.Ready || state is PlaylistImportState.Failed
-    val canDismiss = state != PlaylistImportState.Saving
     AlertDialog(
-        onDismissRequest = { if (canDismiss) onDismiss() },
+        onDismissRequest = onDismiss,
         containerColor = PulseSurface,
-        title = { Text(if (result == null) "Import Spotify playlist" else result.playlist.name) },
+        title = { Text("Import Spotify playlist") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                when (state) {
-                    PlaylistImportState.Ready, is PlaylistImportState.Failed -> {
-                        Text("Paste your public Spotify playlist link.")
-                        OutlinedTextField(
-                            value = link,
-                            onValueChange = { link = it.take(2048) },
-                            label = { Text("Spotify playlist link") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        if (state is PlaylistImportState.Failed) {
-                            Text(state.message, color = PulseError)
-                        }
-                    }
-                    PlaylistImportState.Reading -> {
-                        Text("Reading playlist…")
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                    }
-                    is PlaylistImportState.Matching -> {
-                        Text("Matching songs · ${state.processed} of ${state.total}")
-                        LinearProgressIndicator(
-                            progress = { state.processed.toFloat() / state.total },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    PlaylistImportState.Saving -> {
-                        Text("Saving playlist…")
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                    }
-                    is PlaylistImportState.Complete -> {
-                        val playlist = state.playlist
-                        val count = playlist.tracks.size
-                        Text("Imported $count ${if (count == 1) "song" else "songs"} into Your Library.")
-                        if (playlist.unmatched > 0) Text("Tap the match count in your playlist to find the remaining songs (${playlist.unmatched}).")
-                        if (playlist.unsupported > 0) Text("Skipped ${playlist.unsupported} unavailable or non-song items.")
-                        when (val inaccessible = playlist.inaccessible) {
-                            null -> Text("Spotify may only show the first 100 items of this playlist.")
-                            0 -> Unit
-                            else -> Text("Spotify omitted $inaccessible items. Check the bridge version and try again.")
-                        }
-                    }
-                }
+                Text("Paste a public playlist link. You can keep browsing during import.")
+                OutlinedTextField(
+                    value = link,
+                    onValueChange = { link = it.take(2048) },
+                    label = { Text("Spotify playlist link") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         },
         confirmButton = {
-            if (result != null) {
-                Button(onClick = {
-                    onDismiss()
-                    onOpenPlaylist(result.playlistId)
-                }) { Text("Open playlist") }
-            } else if (canEnterLink) {
-                Button(
-                    enabled = link.isNotBlank(),
-                    onClick = {
-                        focusManager.clearFocus()
-                        onImport(link)
-                    },
-                ) { Text("Import") }
-            }
+            Button(enabled = link.isNotBlank(), onClick = {
+                focusManager.clearFocus()
+                onImport(link.trim())
+            }) { Text("Import") }
         },
-        dismissButton = {
-            if (canDismiss) {
-                TextButton(onClick = onDismiss) { Text(if (result != null) "Done" else "Cancel") }
-            }
-        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+@Composable
+internal fun ImportProgress(state: PlaylistImportState, close: () -> Unit, open: (Long) -> Unit) {
+    if (state == PlaylistImportState.Ready) return
+    val label = when (state) {
+        PlaylistImportState.Reading -> "Reading playlist…"
+        is PlaylistImportState.Matching -> "Matching songs · ${state.processed} of ${state.total}"
+        PlaylistImportState.Saving -> "Saving playlist…"
+        is PlaylistImportState.Complete -> with(state.playlist) {
+            buildString {
+                append("Imported $name · ${tracks.size} songs")
+                if (unmatched > 0) append(" · $unmatched need a match")
+                if (unsupported > 0) append(" · $unsupported skipped")
+                if (inaccessible == null) append(" · Spotify may limit results to 100 songs")
+                else if (inaccessible > 0) append(" · $inaccessible omitted")
+            }
+        }
+        is PlaylistImportState.Failed -> state.message
+        PlaylistImportState.Ready -> return
+    }
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp),
+        color = PulseSurface, shape = RoundedCornerShape(12.dp), shadowElevation = 6.dp,
+    ) {
+        Column {
+            Row(Modifier.padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(label, Modifier.weight(1f).padding(vertical = 10.dp), style = MaterialTheme.typography.bodySmall)
+                if (state is PlaylistImportState.Complete) {
+                    TextButton(onClick = { close(); open(state.playlistId) }) { Text("Open") }
+                }
+                if (state != PlaylistImportState.Saving) {
+                    TextButton(onClick = close) {
+                        Text(if (state is PlaylistImportState.Complete || state is PlaylistImportState.Failed) "Dismiss" else "Cancel")
+                    }
+                }
+            }
+            when (state) {
+                is PlaylistImportState.Matching -> LinearProgressIndicator(
+                    progress = { state.processed.toFloat() / state.total.coerceAtLeast(1) },
+                    modifier = Modifier.fillMaxWidth(), color = PulseGreen,
+                )
+                PlaylistImportState.Reading, PlaylistImportState.Saving ->
+                    LinearProgressIndicator(Modifier.fillMaxWidth(), color = PulseGreen)
+                else -> Unit
+            }
+        }
+    }
 }

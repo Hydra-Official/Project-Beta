@@ -2,6 +2,15 @@
 
 The bridge serves the Beta web player and the Android catalog API on the same port. Both players use the bridge for music search, streams and Spotify playlist imports. Web playlists, likes and history live in browser storage. Android keeps its own library on the device. The libraries do not sync.
 
+## Web player
+
+- Use **Your Library** to create a playlist, import a public Spotify playlist or add audio files. Imports continue while you browse the site. Keep the tab open until the progress bar finishes.
+- Open a playlist and choose **Add songs** to search without leaving it. Select the unmatched count to review and fix missing songs. The song menu also lets you move or remove entries.
+- Open the three-dot menu on a song to save it, play it next, queue it or add it to a playlist. On a phone, swipe a search result left to save it or right to queue it.
+- Select the current song to expand the player. The queue, repeat mode and volume survive reloads. Settings includes shortcuts and history controls.
+- Choose **Lyrics** in the player to attach an LRC or plain text file to a song. Timed lines follow playback and can be selected to seek.
+- Device files and lyrics use IndexedDB. File names in the form `Artist - Title` provide artist and title labels. Removing a file from Beta leaves the original file alone. Clearing site data removes the browser library.
+
 ## Run with Docker
 
 From the repository root, run the following with Docker Engine and Docker Compose installed.

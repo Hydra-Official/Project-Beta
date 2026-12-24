@@ -237,13 +237,11 @@ class PlaybackController @Inject constructor(
             return
         }
         withController { controller ->
-            if (controller.mediaItemCount == 0) {
-                playTrack(track)
-            } else {
-                queueDirty = true
-                controller.addMediaItem(track.toMediaItem())
-                syncStateFromPlayer(controller)
-            }
+            // Adding the first item should not start playback.
+            if (controller.mediaItemCount == 0) controller.pause()
+            queueDirty = true
+            controller.addMediaItem(track.toMediaItem())
+            syncStateFromPlayer(controller)
         }
     }
 

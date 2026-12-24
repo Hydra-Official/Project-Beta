@@ -115,6 +115,12 @@ class PlayerViewModel @Inject constructor(
     fun removeFromQueue(index: Int) = playbackController.removeFromQueue(index)
     fun moveQueueItem(from: Int, to: Int) = playbackController.moveQueueItem(from, to)
 
+    fun saveLiked(track: Track) {
+        viewModelScope.launch {
+            _messages.tryEmit(if (libraryRepository.saveLiked(track)) "Saved to Liked Songs" else "Already in Liked Songs")
+        }
+    }
+
     fun toggleLike(track: Track) {
         viewModelScope.launch {
             val nowLiked = libraryRepository.toggleLike(track)

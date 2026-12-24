@@ -163,6 +163,7 @@ class CatalogRepositoryTest {
         override suspend fun refreshLocalTracks(): List<Track> = _local.value
         override fun observeLikedTrackIds(): Flow<Set<String>> = emptyFlow()
         override fun observeLikedTracks(): Flow<List<Track>> = emptyFlow()
+        override suspend fun saveLiked(track: Track) = true
         override suspend fun toggleLike(track: Track): Boolean = false
         override fun observePlaylists(): Flow<List<UserPlaylist>> = emptyFlow()
         override fun observePlaylist(playlistId: Long): Flow<UserPlaylist?> = emptyFlow()
