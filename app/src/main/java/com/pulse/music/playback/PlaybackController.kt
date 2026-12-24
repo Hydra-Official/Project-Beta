@@ -2,12 +2,14 @@ package com.pulse.music.playback
 
 import android.content.ComponentName
 import android.content.Context
+import android.os.SystemClock
+import android.util.Log
 import androidx.core.content.ContextCompat
-import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import com.pulse.music.BuildConfig
 import com.pulse.music.data.repository.LibraryRepository
 import com.pulse.music.domain.model.PlaybackState
 import com.pulse.music.domain.model.RepeatMode
@@ -36,11 +38,13 @@ class PlaybackController @Inject constructor(
     private val libraryRepository: LibraryRepository,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val queuePreparation = QueuePreparation(scope) { it.toMediaItem() }
     private var controllerDeferred = CompletableDeferred<MediaController>()
     private var isConnecting = false
     private var mediaController: MediaController? = null
     private var progressTickerJob: Job? = null
     private var lastRecordedTrackId: String? = null
+    private var selectionStartedAt: Long? = null
 
     private val _playbackState = MutableStateFlow(PlaybackState())
     val playbackState: StateFlow<PlaybackState> = _playbackState.asStateFlow()
@@ -49,10 +53,15 @@ class PlaybackController @Inject constructor(
         override fun onEvents(player: Player, events: Player.Events) {
             if (events.contains(Player.EVENT_TIMELINE_CHANGED)) queueDirty = true
             syncStateFromPlayer(player)
-        }
-
-        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-            mediaItem?.toTrackOrNull()?.let(::recordTrackPlayed)
+            val started = events.contains(Player.EVENT_IS_PLAYING_CHANGED) ||
+                events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)
+            if (started && player.isPlaying) {
+                selectionStartedAt?.let { start ->
+                    Log.d("BetaStartup", "Selection to playing: ${SystemClock.elapsedRealtime() - start} ms")
+                    selectionStartedAt = null
+                }
+                _playbackState.value.currentTrack?.let(::recordTrackPlayed)
+            }
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -60,6 +69,7 @@ class PlaybackController @Inject constructor(
         }
 
         override fun onPlayerError(error: PlaybackException) {
+            selectionStartedAt = null
             _playbackState.update {
                 it.copy(
                     isPlaying = false,
@@ -141,22 +151,34 @@ class PlaybackController @Inject constructor(
         shuffle: Boolean = false,
     ) {
         if (tracks.isEmpty()) return
+        val selectedAt = if (BuildConfig.DEBUG) SystemClock.elapsedRealtime() else null
         val playable = tracks.filter { it.isPlayable }
         if (playable.isEmpty()) {
             reportUnavailableTrack()
             return
         }
         val originalIndex = startIndex.coerceIn(0, tracks.lastIndex)
-        val safeIndex = tracks.take(originalIndex).count { it.isPlayable }.coerceAtMost(playable.lastIndex)
+        val safeIndex = tracks.subList(0, originalIndex).count { it.isPlayable }.coerceAtMost(playable.lastIndex)
         withController { controller ->
             _playbackState.update { it.copy(errorMessage = null) }
             controller.shuffleModeEnabled = shuffle
             queueDirty = true
-            controller.setMediaItems(playable.map { it.toMediaItem() }, safeIndex, 0L)
-            controller.prepare()
-            controller.play()
-            recordTrackPlayed(playable[safeIndex])
-            syncStateFromPlayer(controller)
+            selectionStartedAt = selectedAt
+            queuePreparation.start(
+                tracks = playable,
+                index = safeIndex,
+                startPlayer = { initial ->
+                    controller.setMediaItems(initial, safeIndex, 0L)
+                    controller.prepare()
+                    controller.play()
+                    syncStateFromPlayer(controller)
+                },
+                append = { remaining ->
+                    queueDirty = true
+                    controller.addMediaItems(remaining)
+                    syncStateFromPlayer(controller)
+                },
+            )
         }
     }
 
@@ -166,7 +188,8 @@ class PlaybackController @Inject constructor(
 
     fun togglePlayPause() {
         withController { controller ->
-            if (controller.isPlaying) {
+            if (controller.isPlaying || (controller.playWhenReady && controller.playbackState == Player.STATE_BUFFERING)) {
+                selectionStartedAt = null
                 controller.pause()
             } else {
                 if (controller.playbackState == Player.STATE_ENDED) {
@@ -182,6 +205,7 @@ class PlaybackController @Inject constructor(
 
     fun skipNext() {
         withController { controller ->
+            queuePreparation.finish()
             if (controller.hasNextMediaItem()) {
                 controller.seekToNextMediaItem()
                 controller.play()
@@ -194,6 +218,7 @@ class PlaybackController @Inject constructor(
 
     fun skipPrevious(restartIfElapsed: Boolean = true) {
         withController { controller ->
+            queuePreparation.finish()
             if (restartIfElapsed && controller.currentPosition > RESTART_THRESHOLD_MS) {
                 controller.seekTo(0L)
             } else if (controller.hasPreviousMediaItem()) {
@@ -215,6 +240,7 @@ class PlaybackController @Inject constructor(
 
     fun toggleShuffle() {
         withController { controller ->
+            queuePreparation.finish()
             controller.shuffleModeEnabled = !controller.shuffleModeEnabled
             syncStateFromPlayer(controller)
         }
@@ -237,6 +263,7 @@ class PlaybackController @Inject constructor(
             return
         }
         withController { controller ->
+            queuePreparation.finish()
             // Adding the first item should not start playback.
             if (controller.mediaItemCount == 0) controller.pause()
             queueDirty = true
@@ -251,6 +278,7 @@ class PlaybackController @Inject constructor(
             return
         }
         withController { controller ->
+            queuePreparation.finish()
             if (controller.mediaItemCount == 0) {
                 playTrack(track)
             } else {
@@ -264,6 +292,7 @@ class PlaybackController @Inject constructor(
 
     fun jumpToQueueIndex(index: Int) {
         withController { controller ->
+            queuePreparation.finish()
             if (index in 0 until controller.mediaItemCount) {
                 controller.seekTo(index, 0L)
                 controller.prepare()
@@ -274,6 +303,7 @@ class PlaybackController @Inject constructor(
 
     fun removeFromQueue(index: Int) {
         withController { controller ->
+            queuePreparation.finish()
             if (index in 0 until controller.mediaItemCount) {
                 queueDirty = true
                 controller.removeMediaItem(index)
@@ -284,6 +314,7 @@ class PlaybackController @Inject constructor(
 
     fun moveQueueItem(fromIndex: Int, toIndex: Int) {
         withController { controller ->
+            queuePreparation.finish()
             val count = controller.mediaItemCount
             if (fromIndex in 0 until count && toIndex in 0 until count && fromIndex != toIndex) {
                 queueDirty = true
@@ -325,7 +356,7 @@ class PlaybackController @Inject constructor(
                 previousIndex = player.previousMediaItemIndex,
                 nextIndex = player.nextMediaItemIndex.takeIf { it >= 0 } ?: if (queue.isEmpty()) -1 else 0,
                 isPlaying = player.isPlaying,
-                isBuffering = player.playbackState == Player.STATE_BUFFERING,
+                isBuffering = player.playWhenReady && player.playbackState == Player.STATE_BUFFERING,
                 positionMs = player.currentPosition.coerceAtLeast(0L),
                 durationMs = rawDuration.coerceAtLeast(0L),
                 shuffleEnabled = player.shuffleModeEnabled,

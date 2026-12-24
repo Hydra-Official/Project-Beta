@@ -95,6 +95,54 @@ function playlistPage(list) {
 function localResults(q) {
   return device.filter(t=>[t.artist,t.title].join(' ').toLowerCase().includes(q.toLowerCase()))
 }
+function serverTrack(file) {
+  const parts=file.name.replace(/\.[^.]+$/,'').split(' - ')
+  const artist=parts.length>1?parts.shift():'Your library'
+  return {id:'server:'+file.id,title:parts.join(' - '),artist,server:true}
+}
+function serverSignIn() {
+  return `<h1>Private library</h1><p>Enter the key set for your server library.</p>
+    <form id="server-signin"><input type="password" name="key" class="field" required
+      autocomplete="off" aria-label="Library key" placeholder="Library key">
+      <button class="green pill">Connect</button></form><p role="status" id="server-error"></p>`
+}
+function serverPage(tracks) {
+  return trackList('Private library',tracks,{type:'Your uploaded files',
+    description:'Choose your audio files to add them to this server.',
+    extra:`<label class="pill outline" for="server-files">Add audio files</label>
+      <input id="server-files" type="file" accept="audio/*,.flac,.m4a,.opus" multiple hidden>`})
+}
+content.addEventListener('submit',async e=>{
+  if(e.target.id!=='server-signin') return
+  e.preventDefault()
+  const field=e.target.elements.key
+  const response=await fetch('/v1/library/session',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({token:field.value})})
+  field.value=''
+  if(response.ok) render()
+  else $('#server-error').textContent=response.status===401?'Invalid library key.':'Library unavailable.'
+})
+content.addEventListener('change',async e=>{
+  if(e.target.id!=='server-files') return
+  const files=[...e.target.files]
+  e.target.value=''
+  for(const file of files) {
+    try {
+      const created=await fetch('/v1/library/uploads',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({name:file.name,size:file.size})})
+      if(!created.ok) throw Error('Could not start upload.')
+      const {id}=await created.json()
+      const task=fetch('/v1/library/uploads/'+id,{method:'PUT',body:file})
+      const item=serverTrack({id,name:file.name})
+      if(page()==='server') { displayed=[...displayed,item]; redraw(serverPage(displayed)) }
+      queue=[item]
+      play(0)
+      const completed=await task
+      if(!completed.ok) throw Error('Upload failed. Check the file and retry.')
+      notify('Saved '+file.name)
+    } catch(error) { notify(error.message) }
+  }
+})
 function showResults() {
   const result=searchPage(results,localResults(results.term),resultFilter)
   displayed=result.tracks
@@ -163,6 +211,16 @@ async function render() {
     } else if(route==='device') {
       displayed=device
       html=devicePage(device)+(deviceUnavailable?'<p>Allow site storage in your browser to keep local files.</p>':'')
+    } else if(route==='server') {
+      const response=await fetch('/v1/library/tracks',{signal})
+      if(response.status===401) html=serverSignIn()
+      else if(response.status===404) html='<h1>Private library</h1><p>The server library is disabled.</p>'
+      else {
+        if(!response.ok) throw Error('Could not open the private library.')
+        const data=await response.json()
+        displayed=data.tracks.map(serverTrack)
+        html=serverPage(displayed)
+      }
     } else if(route==='likes' || route==='recent') {
       displayed=route==='likes'?likes:recent
       html=trackList(route==='likes'?'Liked Songs':'Recently played',displayed,{
@@ -586,6 +644,7 @@ function shuffleQueue(start) {
 let localUrl, playAttempt=0
 function resetSource() {
   playAttempt++
+  $('#toggle').removeAttribute('aria-busy')
   audio.removeAttribute('src')
   audio.load()
   if(localUrl) URL.revokeObjectURL(localUrl)
@@ -597,11 +656,17 @@ async function play(i) {
   if(!queue[i]) return
   const changed=index!==i
   index=i
-  const t=current()
   const attempt=++playAttempt
+  // Start opening the selected file before serializing or rendering a large queue.
+  startSelection(current(),changed,attempt)
   saveQueue()
   now()
   if(page()==='queue') redrawQueue()
+}
+
+async function startSelection(t,changed,attempt) {
+  const started=performance.now()
+  $('#toggle').setAttribute('aria-busy','true')
   try {
     let src
     if(t.local) {
@@ -618,13 +683,20 @@ async function play(i) {
     } else {
       if(localUrl) URL.revokeObjectURL(localUrl)
       localUrl=null
-      src='/v1/catalog/tracks/'+encodeURIComponent(current().id)+'/stream'
+      src=t.server?'/v1/library/tracks/'+encodeURIComponent(t.id.slice(7))+'/stream':
+        '/v1/catalog/tracks/'+encodeURIComponent(current().id)+'/stream'
     }
     if(audio.getAttribute('src')!==src) audio.src=src
     else if(changed || audio.ended) audio.currentTime=0
     await audio.play()
+    if(attempt===playAttempt) {
+      performance.clearMeasures('beta-play-start')
+      performance.measure('beta-play-start',{start:started,end:performance.now()})
+    }
   } catch(e) {
     if(attempt===playAttempt && e.name!=='AbortError') notify('Unable to play this song. Try another track.')
+  } finally {
+    if(attempt===playAttempt) $('#toggle').removeAttribute('aria-busy')
   }
 }
 

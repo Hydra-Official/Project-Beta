@@ -1,6 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from audio import AudioCache, AudioCacheBusy
@@ -31,6 +32,16 @@ class AudioCacheTest(unittest.TestCase):
             self.assertEqual(lease.path.read_bytes(), b"codec!")
             lease.close()
             download.assert_not_called()
+
+    def test_server_timing_only_measures_preparation(self):
+        from main import stream
+
+        request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(audio=self.cache)))
+        with patch.object(self.cache, "_download", side_effect=self.download), \
+                patch("main.perf_counter", side_effect=[10, 11.25]):
+            response = stream("abc123DEF45", request)
+        self.assertEqual(response.headers["server-timing"], "audio-prepare;dur=1250.0")
+        response._lease.close()
 
     def test_evicts_oldest_file_but_keeps_active_stream(self):
         with patch.object(self.cache, "_download", side_effect=self.download):

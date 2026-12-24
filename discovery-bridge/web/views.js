@@ -157,7 +157,8 @@ export function links(items) {
 export function libraryPage(filter,grid,sort) {
   return `<div class="library-heading"><h1>Your Library</h1>
     <div><button class="green pill" data-create>${icon('plus')}New playlist</button>
-    <button class="pill" data-import>${icon('import')}Import playlist</button>${localButton}</div></div>
+    <button class="pill" data-import>${icon('import')}Import playlist</button>${localButton}
+    <a class="pill outline" href="#server">Private library</a></div></div>
     ${filters('library',['All','Playlists','Albums','Artists'],filter)}
     <div class="library-tools"><input type="search" class="field" id="filter-library" placeholder="Search your library" aria-label="Search your library">
     <select aria-label="Sort library" id="sort"><option value="recent">Recent</option>

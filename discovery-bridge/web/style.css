@@ -489,3 +489,11 @@ body:has(#expanded-player[open])>main {pointer-events:none}
   .genres-nav {flex-wrap:wrap;mask-image:none}
   .genres-nav>* {padding:6px clamp(8px,.82vw,15px);font-size:13px}
 }
+
+/* Keep Pause usable while the selected file opens. */
+#toggle[aria-busy=true] {position:relative}
+#toggle[aria-busy=true]::after {content:"";position:absolute;inset:-4px;border:2px solid var(--green);border-right-color:transparent;border-radius:50%}
+@media(prefers-reduced-motion:no-preference) {
+  #toggle[aria-busy=true]::after {animation:buffering .8s linear infinite}
+}
+@keyframes buffering {to {transform:rotate(360deg)}}

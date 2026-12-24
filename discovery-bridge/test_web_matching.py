@@ -389,6 +389,29 @@ class WebMatchingTest(unittest.TestCase):
         page.click('#lyrics')
         expect(page.locator('#lines button')).to_have_count(2)
 
+    def test_private_library_sign_in_and_uploaded_song_selection(self):
+        page = self.page
+        ready = [False]
+        page.route("**/v1/library/tracks", lambda route: route.fulfill(
+            status=200 if ready[0] else 401,
+            json={"tracks": []}))
+        def sign_in(route):
+            ready[0] = True
+            route.fulfill(json={"ready": True})
+        page.route("**/v1/library/session", sign_in)
+        page.route("**/v1/library/uploads", lambda route: route.fulfill(json={"id": "a" * 32, "size": 8}))
+        page.route("**/v1/library/uploads/*", lambda route: route.fulfill(json={"id": "a" * 32, "size": 8}))
+        page.goto("https://beta.test/#library")
+        page.click('a[href="#server"]')
+        expect(page.locator('#server-signin')).to_be_visible()
+        page.fill('#server-signin input', 'a' * 40)
+        page.click('#server-signin button')
+        expect(page.locator('#server-files')).to_have_count(1)
+        page.set_input_files('#server-files', {"name": "My recording.wav", "mimeType": "audio/wav", "buffer": b"RIFFDATA"})
+        expect(page.locator('#now b')).to_have_text('My recording')
+        expect(page.locator('.row b')).to_have_text('My recording')
+        expect(page.locator('#message')).to_contain_text('Saved')
+
     def test_add_songs_without_leaving_playlist(self):
         page = self.page
         page.set_viewport_size({"width": 320, "height": 740})
@@ -439,3 +462,25 @@ class WebMatchingTest(unittest.TestCase):
         page.fill('#playlist-form input', 'Try again')
         page.click('#playlist-form button')
         expect(page.locator('#sheet #message')).to_contain_text('Couldn’t save')
+
+    def test_player_does_not_wait_for_queue_storage_and_shows_pending_state(self):
+        page = self.page
+        page.goto('https://beta.test/#home')
+        page.evaluate("""() => {
+          window.events = []
+          const save = Storage.prototype.setItem
+          Storage.prototype.setItem = function(key, value) {
+            if(key==='pulse.queue') window.events.push('save')
+            return save.call(this,key,value)
+          }
+          document.querySelector('audio').play = () => {
+            window.events.push('start')
+            return new Promise(resolve=>window.finishStart=resolve)
+          }
+        }""")
+        page.click('.hero [data-play]')
+        self.assertEqual(page.evaluate('window.events'), ['start', 'save'])
+        expect(page.locator('#toggle')).to_have_attribute('aria-busy', 'true')
+        page.evaluate('window.finishStart()')
+        expect(page.locator('#toggle')).not_to_have_attribute('aria-busy', 'true')
+        self.assertEqual(page.evaluate("performance.getEntriesByName('beta-play-start').length"), 1)

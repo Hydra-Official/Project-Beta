@@ -13,6 +13,12 @@ The bridge serves the Beta web player and the Android catalog API on the same po
 
 ## Run with Docker
 
+### Private uploaded library
+
+To enable progressive playback for audio you upload yourself, create a private directory on the Docker host and a random key of at least 32 characters. Set `PULSE_LIBRARY_PATH` to the directory and `PULSE_LIBRARY_TOKEN_PATH` to a file containing the key, then start Compose with `-f compose.yaml -f compose.private-library.yaml`. Open **Your Library → Private library** on the website and enter the key. Files begin playing as the upload reaches the server. Once an upload finishes, seeking uses HTTP byte ranges. If using Nginx, add the [upload location](../deploy/nginx-private-upload.conf) to the site's HTTPS server block so it forwards upload chunks immediately. The regular online catalog has its own playback path and is unaffected.
+
+The private library is disabled when those settings are absent. Keep the key and directory private. Uploaded files remain on the server until you remove them from the host directory.
+
 From the repository root, run the following with Docker Engine and Docker Compose installed.
 
 ```sh

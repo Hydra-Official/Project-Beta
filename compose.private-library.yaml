@@ -1,0 +1,13 @@
+services:
+  pulse:
+    environment:
+      PULSE_LIBRARY_DIR: /var/lib/beta/private-library
+      PULSE_LIBRARY_TOKEN_FILE: /run/secrets/beta_library_token
+    secrets:
+      - beta_library_token
+    volumes:
+      - ${PULSE_LIBRARY_PATH:?Set the host path for uploaded audio}:/var/lib/beta/private-library
+
+secrets:
+  beta_library_token:
+    file: ${PULSE_LIBRARY_TOKEN_PATH:?Set the host path for your private library key}

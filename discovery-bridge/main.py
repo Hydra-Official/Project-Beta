@@ -5,6 +5,7 @@ from pathlib import Path
 from fastapi.staticfiles import StaticFiles
 import logging
 from subprocess import CalledProcessError, TimeoutExpired
+from time import perf_counter
 from typing import Annotated
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
@@ -17,17 +18,73 @@ import spotify_playlist
 import spotify_public
 import spotify_account
 from audio import AudioCache, AudioCacheBusy, AudioUnavailable, LeasedFileResponse
+from user_audio import UserAudio
+import os
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.audio = AudioCache()
     app.state.catalog = catalog.CatalogCache()
+    root = os.environ.get("PULSE_LIBRARY_DIR")
+    token_file = os.environ.get("PULSE_LIBRARY_TOKEN_FILE")
+    token = Path(token_file).read_text().strip() if token_file else os.environ.get("PULSE_LIBRARY_TOKEN")
+    app.state.user_audio = UserAudio(root, token) if root and token else None
     yield
 
 
 app = FastAPI(title="Beta catalog", lifespan=lifespan)
 logger = logging.getLogger(__name__)
+
+
+def private_library(request: Request) -> UserAudio:
+    library = request.app.state.user_audio
+    if library is None:
+        raise HTTPException(404, "Private library is disabled")
+    library.authorize(request)
+    return library
+
+
+class AudioUpload(BaseModel):
+    name: str = Field(min_length=1, max_length=255)
+    size: int = Field(gt=0, le=64 * 1024 * 1024)
+
+
+class LibraryKey(BaseModel):
+    token: str = Field(min_length=1)
+
+
+@app.post("/v1/library/session")
+def open_library(body: LibraryKey, request: Request, response: Response):
+    library = request.app.state.user_audio
+    if library is None:
+        raise HTTPException(404, "Private library is disabled")
+    session = library.session(body.token)
+    response.set_cookie("beta_library", session, httponly=True, secure=True, samesite="strict",
+                        max_age=24 * 60 * 60, path="/v1/library")
+    response.headers["Cache-Control"] = "no-store"
+    return {"ready": True}
+
+
+@app.get("/v1/library/tracks")
+def list_user_audio(request: Request):
+    return {"tracks": private_library(request).tracks()}
+
+
+@app.post("/v1/library/uploads")
+def create_audio_upload(body: AudioUpload, request: Request):
+    return private_library(request).create(body.name, body.size)
+
+
+@app.put("/v1/library/uploads/{identifier}")
+async def write_audio_upload(identifier: str, request: Request):
+    return await private_library(request).upload(identifier, request)
+
+
+@app.get("/v1/library/tracks/{identifier}/stream")
+@app.head("/v1/library/tracks/{identifier}/stream", include_in_schema=False)
+def stream_user_audio(identifier: str, request: Request):
+    return private_library(request).stream(identifier, request)
 
 
 def catalog_result(request, response, key, ttl, load):
@@ -129,6 +186,7 @@ def catalog_match(body: TrackToMatch, request: Request, response: Response):
 def stream(video_id: str, request: Request):
     if not catalog.VIDEO_ID.fullmatch(video_id):
         raise HTTPException(status_code=404, detail="Track unavailable")
+    started = perf_counter()
     try:
         lease = request.app.state.audio.acquire(video_id)
     except AudioUnavailable as error:
@@ -138,7 +196,10 @@ def stream(video_id: str, request: Request):
     except (CalledProcessError, TimeoutExpired, TimeoutError, OSError) as error:
         logger.warning("Could not prepare audio (%s)", type(error).__name__)
         raise HTTPException(status_code=502, detail="Could not load audio") from error
-    return LeasedFileResponse(lease)
+    elapsed_ms = (perf_counter() - started) * 1000
+    response = LeasedFileResponse(lease)
+    response.headers["Server-Timing"] = f"audio-prepare;dur={elapsed_ms:.1f}"
+    return response
 
 
 # Register after the API so the player and mobile client use the same endpoints.
