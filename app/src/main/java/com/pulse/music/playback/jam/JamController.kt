@@ -51,8 +51,28 @@ class JamController @Inject constructor(@ApplicationContext private val context:
     private var shared: Track? = null
     private var songKey = ""
     private var guestSong = ""
-    private var lastSeek = 0L
+    private var independent = false
     private var following = false
+    private val playbackSync = PlaybackSync(object : SyncPlayer {
+        override val item get() = if (independent) player?.currentMediaItem?.mediaId.orEmpty()
+            else player?.currentMediaItem?.mediaId
+                ?.takeIf { it == "jam:$guestSong" }?.removePrefix("jam:").orEmpty()
+        override val positionMs get() = player?.currentPosition ?: 0L
+        override val ready get() = player?.playbackState == Player.STATE_READY ||
+            player?.playbackState == Player.STATE_ENDED
+        override val failed get() = player?.playerError != null
+        override var playing: Boolean
+            get() = player?.playWhenReady == true
+            set(value) {
+                player?.let { if (it.playWhenReady != value) it.playWhenReady = value }
+            }
+        override var speed: Float
+            get() = player?.playbackParameters?.speed ?: 1f
+            set(value) {
+                player?.let { if (it.playbackParameters.speed != value) it.setPlaybackSpeed(value) }
+            }
+        override fun seek(positionMs: Long) { player?.seekTo(positionMs) }
+    })
 
     private val listener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -121,12 +141,13 @@ class JamController @Inject constructor(@ApplicationContext private val context:
 
     private fun updateSharedTrack() {
         val track = player?.currentMediaItem?.toTrackOrNull()?.takeIf {
-            it.source == TrackSource.LOCAL && MEDIA_URI.matches(it.streamUrl)
+            it.isPlayable && (it.source == TrackSource.ONLINE ||
+                it.source == TrackSource.LOCAL && MEDIA_URI.matches(it.streamUrl))
         }
         if (track?.id == shared?.id && track != null) return
         shared = track
         songKey = if (track == null) "" else UUID.randomUUID().toString()
-        status.update { it.copy(message = if (track == null) "Pick a song from On This Device to play together." else null) }
+        status.update { it.copy(message = if (track == null) "Pick a song to play together." else null) }
     }
 
     // The guest supplies only an opaque song key and byte offset. It can never
@@ -164,21 +185,33 @@ class JamController @Inject constructor(@ApplicationContext private val context:
                 "seek" -> p.seekTo(request.position.coerceIn(0, duration.coerceAtLeast(0)))
             }
         }
-        Snapshot(songKey, item.title.take(250), item.artistName.take(250), duration,
+        Snapshot(songKey, if (item.source == TrackSource.ONLINE) item.id else "",
+            item.title.take(250), item.artistName.take(250), duration,
             p.currentPosition.coerceAtLeast(0), p.isPlaying, count)
     }
 
     fun join(raw: String) {
         if (status.value.active || status.value.connecting) return
-        val invite = runCatching { Invite.parse(raw) }.getOrNull()
-            ?: return fail("Enter all 16 characters of the invite code.")
+        if (raw.filter { it.isLetterOrDigit() }.length != 4)
+            return fail("Enter the four-character Jam code.")
         val socket = Socket()
         connection = socket
         val outgoing = Channel<Request>(16)
         commands = outgoing
         status.value = JamState(connecting = true)
         work = scope.launch(Dispatchers.IO) {
+            val watchdog = launch(Dispatchers.Main.immediate) {
+                while (isActive) {
+                    delay(250)
+                    if (socket === connection) {
+                        following = true
+                        try { playbackSync.expire(SystemClock.elapsedRealtime()) }
+                        finally { following = false }
+                    }
+                }
+            }
             try {
+                val invite = Invite.discover(raw)
                 JamWire.connect(invite, socket = socket).use { wire ->
                     var command = Request()
                     while (isActive) {
@@ -188,10 +221,12 @@ class JamController @Inject constructor(@ApplicationContext private val context:
                         val received = SystemClock.elapsedRealtime()
                         val latency = ((received - sent) / 2).coerceIn(0L, 250L)
                         withContext(Dispatchers.Main.immediate) {
-                            if (socket === connection) {
+                            // A slow round trip cannot reliably locate the host clock.
+                            if (socket === connection && received - sent <= 500L &&
+                                SystemClock.elapsedRealtime() - received <= 500L) {
                                 following = true
                                 try {
-                                    follow(invite, snapshot, received - latency)
+                                    follow(invite, snapshot, received - latency, received)
                                 } finally {
                                     following = false
                                 }
@@ -209,58 +244,73 @@ class JamController @Inject constructor(@ApplicationContext private val context:
                     if (socket === connection) fail(if (state.value.guest) "Jam ended or connection lost."
                         else "Can’t join. Check the code and use the same Wi-Fi or hotspot.")
                 }
+            } finally {
+                watchdog.cancel()
             }
         }
     }
 
-    private fun follow(invite: Invite, frame: Snapshot, captured: Long) {
+    private fun follow(invite: Invite, frame: Snapshot, captured: Long, received: Long) {
         val p = checkNotNull(player)
+        val direct = frame.itemId.isNotBlank()
         if (previous == null) {
             previous = SavedQueue(List(p.mediaItemCount, p::getMediaItemAt), p.currentMediaItemIndex,
                 p.currentPosition, p.repeatMode, p.shuffleModeEnabled)
             guestInvite = invite
             p.pause()
-            p.clearMediaItems()
-            p.repeatMode = Player.REPEAT_MODE_OFF
-            p.shuffleModeEnabled = false
+            if (!direct) {
+                p.clearMediaItems()
+                p.repeatMode = Player.REPEAT_MODE_OFF
+                p.shuffleModeEnabled = false
+            }
         }
         val waiting = frame.song.isBlank()
         status.value = JamState(code = invite.code, phones = frame.phones,
-            message = if (waiting) "Waiting for the host to choose an on-device song." else null)
+            message = if (waiting) "Waiting for the host to choose a song."
+                else if (direct && p.currentMediaItem?.mediaId != frame.itemId)
+                    "Play the same song on this phone before joining Jam." else null)
         if (waiting) {
             if (guestSong.isNotBlank()) {
                 p.pause()
                 p.clearMediaItems()
                 guestSong = ""
+                playbackSync.reset()
             }
             return
         }
         UUID.fromString(frame.song)
         val now = SystemClock.elapsedRealtime()
         val target = frame.position.coerceAtLeast(0L) + if (frame.playing) now - captured else 0L
+        if (direct) {
+            independent = true
+            guestSong = frame.song
+            playbackSync.follow(PlaybackSample(frame.itemId, frame.position, frame.duration,
+                frame.playing, captured, received), now)
+            return
+        }
+        if (independent) {
+            independent = false
+            p.pause()
+            p.clearMediaItems()
+            guestSong = ""
+            playbackSync.reset()
+        }
         if (guestSong != frame.song) {
             guestSong = frame.song
+            playbackSync.reset()
             val item = Track("jam:" + frame.song, frame.title, frame.artist, durationMs = frame.duration,
                 streamUrl = "jam://session/" + frame.song, source = TrackSource.LOCAL, genre = "Jam")
             p.pause()
             p.setPlaybackSpeed(1f)
             p.setMediaItem(item.toMediaItem(), target)
             p.prepare()
-            lastSeek = 0
         }
         if (p.playerError != null) {
             status.update { it.copy(message = "Can’t play this file. Ask the host to change songs.") }
             return
         }
-        if (!frame.playing && p.playWhenReady) p.pause()
-        if (p.playbackState == Player.STATE_BUFFERING) return
-        val fix = alignment(target, p.currentPosition, frame.playing && p.playWhenReady)
-        if (fix.seek != null && (now - lastSeek >= 750 || !frame.playing)) {
-            p.seekTo(fix.seek)
-            lastSeek = now
-        }
-        if (p.playbackParameters.speed != fix.speed) p.setPlaybackSpeed(fix.speed)
-        if (frame.playing && !p.playWhenReady) p.play()
+        playbackSync.follow(PlaybackSample(frame.song, frame.position, frame.duration,
+            frame.playing, captured, received), now)
     }
 
     fun command(position: Long? = null): Boolean {
@@ -288,6 +338,8 @@ class JamController @Inject constructor(@ApplicationContext private val context:
         songKey = ""
         guestInvite = null
         guestSong = ""
+        independent = false
+        playbackSync.reset()
         status.value = JamState()
         val saved = previous ?: return
         previous = null

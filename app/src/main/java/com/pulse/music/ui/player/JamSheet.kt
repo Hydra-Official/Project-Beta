@@ -87,7 +87,7 @@ internal fun JamSheet(
                             }) { Text("Share", color = PulseGreen) }
                         }
                     }
-                    Text(state.message ?: "Everyone can play, pause and seek from the player. The host picks the songs.",
+                    Text(state.message ?: "Everyone can play, pause and seek. For other songs, load the same song on both phones before joining.",
                         color = PulseTextSecondary)
                     if (state.hosting) {
                         Button(onClick = onChoose, modifier = Modifier.fillMaxWidth(), colors = green) {
@@ -99,7 +99,7 @@ internal fun JamSheet(
                     }
                 }
                 else -> {
-                    Text("Connect all phones to the same Wi-Fi or hotspot. The host shares each on-device song they play with everyone who has the code.",
+                    Text("Connect phones to the same Wi-Fi or hotspot. On-device songs play from the host. For other songs, start the same song on each phone before joining.",
                         color = PulseTextSecondary)
                     Button(onClick = onCreate, modifier = Modifier.fillMaxWidth().height(50.dp), colors = green) {
                         Text("Start a Jam", fontWeight = FontWeight.Bold)
@@ -110,17 +110,17 @@ internal fun JamSheet(
                         value = input,
                         onValueChange = { value ->
                             input = value.substringAfterLast("and enter ").uppercase()
-                                .filter { it.isLetterOrDigit() }.take(16)
+                                .filter { it.isLetterOrDigit() }.take(4)
                         },
                         modifier = Modifier.fillMaxWidth(), singleLine = true,
                         label = { Text("Invite code") },
-                        placeholder = { Text("16 characters") },
+                        placeholder = { Text("4 characters") },
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters,
                             autoCorrectEnabled = false),
                         shape = RoundedCornerShape(14.dp),
                     )
                     state.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                    Button(onClick = { onJoin(input) }, enabled = input.length == 16,
+                    Button(onClick = { onJoin(input) }, enabled = input.length == 4,
                         modifier = Modifier.fillMaxWidth().height(50.dp), colors = green) {
                         Text("Join Jam", fontWeight = FontWeight.Bold)
                     }

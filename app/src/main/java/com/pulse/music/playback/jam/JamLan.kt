@@ -7,6 +7,8 @@ import java.io.IOException
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.DatagramPacket
+import java.net.DatagramSocket
 import java.net.NetworkInterface
 import java.net.Socket
 import java.security.MessageDigest
@@ -18,42 +20,58 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 internal const val JAM_PORT = 43821
+internal const val JAM_DISCOVERY_PORT = 43822
 internal const val BLOCK = 32768
 private val random = SecureRandom()
 private const val ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
-// The address travels in the invite so a hotspot doesn't need multicast discovery.
+// The short code is found on the local network before opening the Jam connection.
 internal class Invite private constructor(val address: InetAddress, val code: String) {
     val key = SecretKeySpec(MessageDigest.getInstance("SHA-256").digest(code.toByteArray()), "AES")
 
     companion object {
         fun create(address: InetAddress): Invite {
             require(address is Inet4Address && (address.isSiteLocalAddress || address.isLoopbackAddress))
-            val bytes = address.address + ByteArray(6).also(random::nextBytes)
-            val code = buildString {
-                var acc = 0
-                var bits = 0
-                for (byte in bytes) {
-                    acc = (acc shl 8) or (byte.toInt() and 255)
-                    bits += 8
-                    while (bits >= 5) {
-                        bits -= 5
-                        append(ALPHABET[(acc ushr bits) and 31])
-                    }
-                }
-            }
+            val code = buildString { repeat(4) { append(ALPHABET[random.nextInt(ALPHABET.length)]) } }
             return Invite(address, code)
         }
 
-        fun parse(raw: String): Invite {
+        fun parse(raw: String, address: InetAddress): Invite {
             val code = raw.uppercase().filterNot { it.isWhitespace() || it == '-' }
                 .replace('O', '0').replace('I', '1').replace('L', '1')
-            require(code.length == 16 && code.all { it in ALPHABET })
-            var bits = 0L
-            for (ch in code.take(7)) bits = (bits shl 5) or ALPHABET.indexOf(ch).toLong()
-            val address = InetAddress.getByAddress(ByteArray(4) { (bits shr (27 - it * 8)).toByte() })
-            require(address.isSiteLocalAddress)
+            require(code.length == 4 && code.all { it in ALPHABET })
+            require(address.isSiteLocalAddress || address.isLoopbackAddress)
             return Invite(address, code)
+        }
+
+        fun discover(raw: String): Invite {
+            val code = parse(raw, InetAddress.getLoopbackAddress()).code
+            val query = ("BETA-JAM-4:" + code).toByteArray()
+            val reply = "BETA-JAM-4:HERE".toByteArray()
+            DatagramSocket().use { socket ->
+                socket.broadcast = true
+                socket.soTimeout = 350
+                val targets = NetworkInterface.getNetworkInterfaces().toList()
+                    .filter { it.isUp && !it.isLoopback }
+                    .flatMap { it.interfaceAddresses.toList() }
+                    .mapNotNull { it.broadcast }.distinct() +
+                    listOf(InetAddress.getByName("255.255.255.255"),
+                        InetAddress.getLoopbackAddress())
+                repeat(8) {
+                    targets.forEach { target ->
+                        socket.send(DatagramPacket(query, query.size, target, JAM_DISCOVERY_PORT))
+                    }
+                    val packet = DatagramPacket(ByteArray(64), 64)
+                    try {
+                        socket.receive(packet)
+                        if (packet.length == reply.size + 4 &&
+                            packet.data.copyOf(reply.size).contentEquals(reply))
+                            return parse(code, InetAddress.getByAddress(
+                                packet.data.copyOfRange(reply.size, packet.length)))
+                    } catch (_: java.net.SocketTimeoutException) { }
+                }
+            }
+            throw IOException("Jam not found on this network")
         }
     }
 }
@@ -77,6 +95,7 @@ internal data class Request(
 @Serializable
 internal data class Snapshot(
     val song: String = "",
+    val itemId: String = "",
     val title: String = "",
     val artist: String = "",
     val duration: Long = 0,

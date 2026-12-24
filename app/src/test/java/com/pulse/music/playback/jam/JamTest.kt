@@ -8,15 +8,33 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class JamTest {
+    @Test(timeout = 10000) fun fourCharacterCodeFindsHostOnLan() {
+        val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val invite = Invite.create(InetAddress.getLoopbackAddress())
+        val host = JamHost(invite, scope, { _, count -> Snapshot(phones = count) },
+            { _, _ -> throw UnsupportedOperationException() }, {}, port = 0)
+        try {
+            host.start()
+            val found = Invite.discover(invite.code.lowercase())
+            assertEquals(4, found.code.length)
+            assertEquals(invite.code, found.code)
+            assertEquals(invite.address, found.address)
+            assertEquals(invite.key, found.key)
+        } finally {
+            host.close()
+            scope.cancel()
+        }
+    }
+
     @Test fun codesRoundTripAcrossWifiAndHotspotRanges() {
         for (ip in listOf("192.168.43.1", "10.247.53.144", "172.31.13.77")) {
             val invite = Invite.create(InetAddress.getByName(ip))
-            val parsed = Invite.parse(invite.code.lowercase().chunked(4).joinToString("-"))
+            val parsed = Invite.parse(invite.code.lowercase(), invite.address)
             assertEquals(invite.address, parsed.address)
             assertEquals(invite.key, parsed.key)
         }
-        for (bad in listOf("ABCD", "0000000000000000", "ZZZZZZZZZZZZZZZZ", "0".repeat(17))) {
-            assertTrue(runCatching { Invite.parse(bad) }.isFailure)
+        for (bad in listOf("ABC", "0000000000000000", "ZZZZZ", "0".repeat(17))) {
+            assertTrue(runCatching { Invite.parse(bad, InetAddress.getByName("192.168.43.1")) }.isFailure)
         }
     }
 
@@ -27,8 +45,10 @@ class JamTest {
         assertEquals(1.04f, alignment(1100, 1000, true).speed)
         assertEquals(.96f, alignment(900, 1000, true).speed)
         var offset = 145.0
+        var speed = 1f
         repeat(30) {
-            val fix = alignment(5000 + offset.toLong(), 5000, true)
+            val fix = alignment(5000 + offset.toLong(), 5000, true, speed)
+            speed = fix.speed
             assertNull(fix.seek)
             offset -= (fix.speed - 1) * 180.0
         }
@@ -39,7 +59,7 @@ class JamTest {
         val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
         val address = InetAddress.getByName("127.0.0.1")
         val room = Invite.create(address)
-        val current = AtomicReference(Snapshot("one", "Local recording", "Example", 90000))
+        val current = AtomicReference(Snapshot("one", title = "Local recording", artist = "Example", duration = 90000))
         val members = AtomicInteger()
         val data = ByteArray(BLOCK * 8 + 37) { (it % 239).toByte() }
         val host = JamHost(room, scope,

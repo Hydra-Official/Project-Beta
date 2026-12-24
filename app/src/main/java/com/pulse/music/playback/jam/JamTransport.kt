@@ -6,6 +6,8 @@ import java.io.IOException
 import java.io.InputStream
 import java.net.InetSocketAddress
 import java.net.ServerSocket
+import java.net.DatagramPacket
+import java.net.DatagramSocket
 import java.net.Socket
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -31,8 +33,30 @@ internal class JamHost(
     private val sockets = ConcurrentHashMap.newKeySet<Socket>()
     private val users = AtomicInteger(1)
     private var listener: Job? = null
+    private var discovery: Job? = null
+    private var discoverySocket: DatagramSocket? = null
 
     fun start() {
+        discoverySocket = DatagramSocket(null).apply {
+            reuseAddress = true
+            bind(InetSocketAddress(JAM_DISCOVERY_PORT))
+            soTimeout = 1000
+        }
+        discovery = scope.launch(Dispatchers.IO) {
+            val socket = discoverySocket ?: return@launch
+            val expected = ("BETA-JAM-4:" + invite.code).toByteArray()
+            val response = "BETA-JAM-4:HERE".toByteArray() + invite.address.address
+            while (isActive && !socket.isClosed) {
+                val packet = DatagramPacket(ByteArray(64), 64)
+                try {
+                    socket.receive(packet)
+                    if (packet.data.copyOf(packet.length).contentEquals(expected)) {
+                        socket.send(DatagramPacket(response, response.size, packet.address, packet.port))
+                    }
+                } catch (_: java.net.SocketTimeoutException) { }
+                  catch (_: IOException) { break }
+            }
+        }
         listener = scope.launch(Dispatchers.IO) {
             while (isActive && !server.isClosed) {
                 val socket = try { server.accept() } catch (_: IOException) { break }
@@ -88,6 +112,8 @@ internal class JamHost(
     }
 
     override fun close() {
+        discoverySocket?.close()
+        discovery?.cancel()
         server.close()
         sockets.forEach { runCatching { it.close() } }
         listener?.cancel()
@@ -122,17 +148,4 @@ internal class JamStream(invite: Invite, song: String, offset: Long, port: Int =
     }
 
     override fun close() = wire.close()
-}
-
-// Compare the host's playback snapshot with the guest's playback clock.
-// A bounded speed adjustment removes small errors without repeated seeks.
-internal data class Alignment(val seek: Long? = null, val speed: Float = 1f)
-
-internal fun alignment(target: Long, position: Long, playing: Boolean): Alignment {
-    val delta = (target - position).coerceIn(-60_000, 60_000)
-    return when {
-        kotlin.math.abs(delta) > if (playing) 180 else 20 -> Alignment(seek = target)
-        !playing || kotlin.math.abs(delta) <= 12 -> Alignment()
-        else -> Alignment(speed = 1f + (delta / 1500f).coerceIn(-.04f, .04f))
-    }
 }
