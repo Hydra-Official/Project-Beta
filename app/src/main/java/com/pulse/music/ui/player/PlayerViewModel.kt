@@ -95,6 +95,7 @@ class PlayerViewModel @Inject constructor(
     fun togglePlayPause() = playbackController.togglePlayPause()
     fun skipNext() = playbackController.skipNext()
     fun skipPrevious() = playbackController.skipPrevious()
+    fun swipePrevious() = playbackController.skipPrevious(restartIfElapsed = false)
     fun seekTo(positionMs: Long) = playbackController.seekTo(positionMs)
     fun toggleShuffle() = playbackController.toggleShuffle()
     fun cycleRepeatMode() = playbackController.cycleRepeatMode()

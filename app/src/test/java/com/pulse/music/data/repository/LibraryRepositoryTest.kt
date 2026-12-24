@@ -106,6 +106,23 @@ class LibraryRepositoryTest {
         assertTrue(repo.observePlaylists().first().isEmpty())
     }
 
+    @Test
+    fun `matching a saved import preserves position and other copies`() = runTest {
+        val store = InMemoryStore()
+        val repo = DefaultLibraryRepository(store, store, store, object : LocalAudioSource {
+            override fun hasAudioPermission() = false
+            override suspend fun scanTracks() = emptyList<Track>()
+        })
+        val gap = trackA.copy(id = "unmatched:1", source = TrackSource.UNAVAILABLE, streamUrl = "")
+        val other = gap.copy(id = "unmatched:2")
+        val id = repo.createPlaylistWithTracks("Import", listOf(trackA, gap, trackB, other))
+        repo.matchPlaylistTrack(id, gap.id, trackA)
+        assertTrue(runCatching { repo.matchPlaylistTrack(id, gap.id, trackB) }.isFailure)
+        assertTrue(runCatching { repo.matchPlaylistTrack(id, other.id, gap) }.isFailure)
+        assertEquals(listOf(trackA.id, trackA.id, trackB.id, other.id),
+            repo.observePlaylistTracks(id).first().map { it.id })
+    }
+
     private class InMemoryStore : LibraryDao, PlaylistDao, HistoryDao {
         private val tracks = MutableStateFlow<Map<String, TrackEntity>>(emptyMap())
         private val likes = MutableStateFlow<Map<String, LikedTrackEntity>>(emptyMap())
@@ -178,6 +195,17 @@ class LibraryRepositoryTest {
 
         override suspend fun insertPlaylistTracks(entries: List<PlaylistTrackEntity>) {
             playlistTracks.value += entries
+        }
+
+        override suspend fun replacePlaceholder(playlistId: Long, missingId: String, newId: String): Int {
+            val rows = playlistTracks.value
+            val index = rows.indexOfFirst { it.playlistId == playlistId && it.trackId == missingId }
+            if (index == -1) return 0
+            val copies = rows.count { it.playlistId == playlistId && it.trackId == newId }
+            playlistTracks.value = rows.toMutableList().apply {
+                this[index] = rows[index].copy(trackId = newId, occurrence = copies)
+            }
+            return 1
         }
 
         override suspend fun updatePlaylist(playlistId: Long, name: String, description: String, updatedAt: Long) {

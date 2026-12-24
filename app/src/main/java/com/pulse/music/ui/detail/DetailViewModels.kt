@@ -8,6 +8,7 @@ import com.pulse.music.data.repository.ArtistDetails
 import com.pulse.music.data.repository.CatalogRepository
 import com.pulse.music.data.repository.LibraryRepository
 import com.pulse.music.domain.model.Track
+import com.pulse.music.domain.model.UserPlaylist
 import com.pulse.music.ui.navigation.ArtistDetailRoute
 import com.pulse.music.ui.navigation.CatalogCollectionRoute
 import com.pulse.music.ui.navigation.UserPlaylistRoute
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -37,6 +39,7 @@ data class CollectionUiState(
     val mosaicUrls: List<String> = emptyList(),
     val headerStyle: CollectionHeaderStyle = CollectionHeaderStyle.ARTWORK,
     val tracks: List<Track> = emptyList(),
+    val missingTracks: List<Track> = emptyList(),
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
     val isEditableUserPlaylist: Boolean = false,
@@ -95,10 +98,26 @@ class CatalogCollectionViewModel @Inject constructor(
     }
 }
 
+internal fun playlistContent(playlist: UserPlaylist?, tracks: List<Track>, deleted: Boolean = false): CollectionUiState {
+    val (songs, unavailable) = tracks.partition(Track::isPlayable)
+    return CollectionUiState(
+        title = playlist?.name ?: "Playlist",
+        subtitle = "Your playlist • ${songs.size} ${if (songs.size == 1) "song" else "songs"}",
+        description = playlist?.description?.takeIf { it.isNotBlank() },
+        mosaicUrls = playlist?.coverArtworkUrls.orEmpty(),
+        headerStyle = CollectionHeaderStyle.MOSAIC,
+        tracks = songs,
+        missingTracks = unavailable.filter { it.id.startsWith("unmatched:") },
+        isEditableUserPlaylist = true,
+        playlistDeleted = deleted,
+    )
+}
+
 @HiltViewModel
 class UserPlaylistDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val libraryRepository: LibraryRepository,
+    private val catalog: CatalogRepository,
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<UserPlaylistRoute>()
@@ -111,22 +130,52 @@ class UserPlaylistDetailViewModel @Inject constructor(
         libraryRepository.observePlaylistTracks(playlistId),
         deletedFlow,
     ) { playlist, tracks, deleted ->
-        CollectionUiState(
-            title = playlist?.name ?: "Playlist",
-            subtitle = "Your playlist • ${tracks.size} ${if (tracks.size == 1) "song" else "songs"}",
-            description = playlist?.description?.takeIf { it.isNotBlank() },
-            mosaicUrls = playlist?.coverArtworkUrls.orEmpty(),
-            headerStyle = CollectionHeaderStyle.MOSAIC,
-            tracks = tracks,
-            isLoading = false,
-            isEditableUserPlaylist = true,
-            playlistDeleted = deleted,
-        )
+        playlistContent(playlist, tracks, deleted)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = CollectionUiState(isLoading = true, isEditableUserPlaylist = true),
     )
+
+    private val _match = MutableStateFlow<MatchState?>(null)
+    val match = _match.asStateFlow()
+
+    fun showMissing() {
+        if (match.value?.saving != true && uiState.value.missingTracks.isNotEmpty()) {
+            _match.value = MatchState()
+        }
+    }
+
+    fun openMatch(track: Track) {
+        if (match.value?.saving == false && track in uiState.value.missingTracks) {
+            _match.value = MatchState(track)
+        }
+    }
+
+    fun closeMatch() {
+        if (match.value?.saving != true) _match.value = null
+    }
+
+    suspend fun searchMatches(query: String) = catalog.search(query)
+
+    fun chooseMatch(result: Track) {
+        val state = match.value ?: return
+        val missing = state.missing ?: return
+        if (state.saving) return
+        _match.value = state.copy(saving = true, error = false)
+        viewModelScope.launch {
+            try {
+                libraryRepository.matchPlaylistTrack(playlistId, missing.id, result)
+                // Wait for Room so the previous selection cannot flash back into the list.
+                val updated = uiState.first { content -> content.missingTracks.none { it.id == missing.id } }
+                _match.value = if (updated.missingTracks.isEmpty()) null else MatchState()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _match.value = state.copy(error = true)
+            }
+        }
+    }
 
     fun rename(name: String, description: String) {
         viewModelScope.launch {

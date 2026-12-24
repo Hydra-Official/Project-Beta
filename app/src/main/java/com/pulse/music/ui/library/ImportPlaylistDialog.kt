@@ -74,7 +74,7 @@ fun ImportPlaylistDialog(
                         val playlist = state.playlist
                         val count = playlist.tracks.size
                         Text("Imported $count ${if (count == 1) "song" else "songs"} into Your Library.")
-                        if (playlist.unmatched > 0) Text("${playlist.unmatched} saved as unavailable because Beta couldn’t find a match.")
+                        if (playlist.unmatched > 0) Text("Tap the match count in your playlist to find the remaining songs (${playlist.unmatched}).")
                         if (playlist.unsupported > 0) Text("Skipped ${playlist.unsupported} unavailable or non-song items.")
                         when (val inaccessible = playlist.inaccessible) {
                             null -> Text("Spotify may only show the first 100 items of this playlist.")

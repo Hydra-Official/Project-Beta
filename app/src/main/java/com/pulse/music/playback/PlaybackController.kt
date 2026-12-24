@@ -6,7 +6,6 @@ import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import androidx.media3.common.Timeline
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.pulse.music.data.repository.LibraryRepository
@@ -48,21 +47,16 @@ class PlaybackController @Inject constructor(
 
     private val playerListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
+            if (events.contains(Player.EVENT_TIMELINE_CHANGED)) queueDirty = true
             syncStateFromPlayer(player)
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             mediaItem?.toTrackOrNull()?.let(::recordTrackPlayed)
-            mediaController?.let(::syncStateFromPlayer)
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (isPlaying) startProgressTicker() else stopProgressTicker()
-            mediaController?.let(::syncStateFromPlayer)
-        }
-
-        override fun onTimelineChanged(timeline: Timeline, reason: Int) {
-            mediaController?.let(::syncStateFromPlayer)
         }
 
         override fun onPlayerError(error: PlaybackException) {
@@ -157,6 +151,7 @@ class PlaybackController @Inject constructor(
         withController { controller ->
             _playbackState.update { it.copy(errorMessage = null) }
             controller.shuffleModeEnabled = shuffle
+            queueDirty = true
             controller.setMediaItems(playable.map { it.toMediaItem() }, safeIndex, 0L)
             controller.prepare()
             controller.play()
@@ -197,9 +192,9 @@ class PlaybackController @Inject constructor(
         }
     }
 
-    fun skipPrevious() {
+    fun skipPrevious(restartIfElapsed: Boolean = true) {
         withController { controller ->
-            if (controller.currentPosition > RESTART_THRESHOLD_MS) {
+            if (restartIfElapsed && controller.currentPosition > RESTART_THRESHOLD_MS) {
                 controller.seekTo(0L)
             } else if (controller.hasPreviousMediaItem()) {
                 controller.seekToPreviousMediaItem()
@@ -245,6 +240,7 @@ class PlaybackController @Inject constructor(
             if (controller.mediaItemCount == 0) {
                 playTrack(track)
             } else {
+                queueDirty = true
                 controller.addMediaItem(track.toMediaItem())
                 syncStateFromPlayer(controller)
             }
@@ -261,6 +257,7 @@ class PlaybackController @Inject constructor(
                 playTrack(track)
             } else {
                 val insertIndex = (controller.currentMediaItemIndex + 1).coerceAtMost(controller.mediaItemCount)
+                queueDirty = true
                 controller.addMediaItem(insertIndex, track.toMediaItem())
                 syncStateFromPlayer(controller)
             }
@@ -280,6 +277,7 @@ class PlaybackController @Inject constructor(
     fun removeFromQueue(index: Int) {
         withController { controller ->
             if (index in 0 until controller.mediaItemCount) {
+                queueDirty = true
                 controller.removeMediaItem(index)
                 syncStateFromPlayer(controller)
             }
@@ -290,6 +288,7 @@ class PlaybackController @Inject constructor(
         withController { controller ->
             val count = controller.mediaItemCount
             if (fromIndex in 0 until count && toIndex in 0 until count && fromIndex != toIndex) {
+                queueDirty = true
                 controller.moveMediaItem(fromIndex, toIndex)
                 syncStateFromPlayer(controller)
             }
@@ -300,8 +299,13 @@ class PlaybackController @Inject constructor(
         _playbackState.update { it.copy(errorMessage = null) }
     }
 
+    // Position, buffering and skip events don't require remapping the entire queue.
+    private var queueDirty = true
+
     private fun syncStateFromPlayer(player: Player) {
-        val queue = buildList {
+        val cached = _playbackState.value.queue
+        val queue = if (!queueDirty && cached.size == player.mediaItemCount) cached else buildList {
+            queueDirty = false
             for (i in 0 until player.mediaItemCount) {
                 player.getMediaItemAt(i).toTrackOrNull()?.let(::add)
             }
@@ -320,6 +324,8 @@ class PlaybackController @Inject constructor(
                 currentTrack = currentTrack,
                 queue = queue,
                 currentIndex = currentIndex,
+                previousIndex = player.previousMediaItemIndex,
+                nextIndex = player.nextMediaItemIndex.takeIf { it >= 0 } ?: if (queue.isEmpty()) -1 else 0,
                 isPlaying = player.isPlaying,
                 isBuffering = player.playbackState == Player.STATE_BUFFERING,
                 positionMs = player.currentPosition.coerceAtLeast(0L),
@@ -365,6 +371,6 @@ class PlaybackController @Inject constructor(
 
     companion object {
         private const val PROGRESS_TICK_MS = 400L
-        private const val RESTART_THRESHOLD_MS = 3_000L
+        internal const val RESTART_THRESHOLD_MS = 3_000L
     }
 }

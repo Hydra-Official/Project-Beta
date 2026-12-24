@@ -31,7 +31,7 @@
     </form>
     <div class="header-actions">
       <button class="import pill"><i data-icon="import"></i>Import playlist</button>
-      <a class="green pill" href="https://beta.0xhydra.tech/downloads/Beta-Android-1.0.2.apk">Download Beta for Android</a>
+      <a class="green pill" href="https://beta.0xhydra.tech/downloads/Beta-Android-1.0.5.apk">Download Beta for Android</a>
     </div>
   </header>
   <div id="content"></div>
@@ -54,8 +54,12 @@
     <input type="range" min="0" max="1" step=".01" value="1" id="volume" aria-label="Volume">
   </div>
 </footer>
+<dialog id="expanded-player" aria-label="Now playing">
+  <div class="player-heading"><button class="icon" id="minimize" aria-label="Minimize player" data-icon="back"></button>
+    <b>Now playing</b></div>
+</dialog>
 <audio id="audio"></audio>
-<dialog>
+<dialog id="import-dialog">
   <form id="import">
     <button class="icon close" type="button" aria-label="Close" data-icon="close"></button>
     <h2>Import from Spotify</h2>
@@ -65,6 +69,23 @@
     <progress hidden></progress>
     <button class="green pill" type="submit">Import playlist</button>
   </form>
+</dialog>
+<dialog id="match-dialog" aria-labelledby="match-heading">
+  <section id="match-list">
+    <button class="icon close" type="button" aria-label="Close" data-icon="close"></button>
+    <h2 id="match-heading" aria-live="polite">Needs a match</h2>
+    <div id="missing-rows"></div>
+  </section>
+  <section id="match-search" hidden>
+    <div class="heading">
+      <button id="match-back" class="icon" type="button" aria-label="Back to unmatched songs" data-icon="back"></button>
+      <h2 id="search-heading">Find a match</h2>
+    </div>
+    <p id="match-original"></p>
+    <input type="search" id="match-query" aria-label="Song or artist" maxlength="160" autocomplete="off">
+    <div id="match-status" role="status"></div>
+    <div id="match-results"></div>
+  </section>
 </dialog>
 <div id="message" role="status"></div>
 </body>

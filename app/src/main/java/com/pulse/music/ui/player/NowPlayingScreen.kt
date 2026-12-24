@@ -56,7 +56,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -70,6 +70,11 @@ import com.pulse.music.domain.model.RepeatMode
 import com.pulse.music.domain.model.Track
 import com.pulse.music.domain.model.TrackSource
 import com.pulse.music.ui.components.ArtworkImage
+import com.pulse.music.ui.components.Swipe
+import com.pulse.music.ui.components.PlayerMotion
+import com.pulse.music.ui.components.TrackStrip
+import com.pulse.music.ui.components.rememberPlayerMotion
+import com.pulse.music.ui.components.playerSwipes
 import com.pulse.music.ui.components.SpotifyLikeButton
 import com.pulse.music.ui.components.SpotifySeekBar
 import com.pulse.music.ui.components.formatDuration
@@ -84,7 +89,7 @@ import com.pulse.music.ui.theme.rememberArtworkAccentColor
 import com.pulse.music.ui.theme.toLyricsCardTint
 
 @Composable
-fun NowPlayingScreen(
+internal fun NowPlayingScreen(
     playbackState: PlaybackState,
     lyricsState: LyricsUiState,
     isLiked: Boolean,
@@ -92,6 +97,7 @@ fun NowPlayingScreen(
     onTogglePlayPause: () -> Unit,
     onSkipNext: () -> Unit,
     onSkipPrevious: () -> Unit,
+    motion: PlayerMotion = rememberPlayerMotion(playbackState, onSkipNext, onSkipPrevious),
     onSeekTo: (Long) -> Unit,
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
@@ -107,6 +113,7 @@ fun NowPlayingScreen(
     val track = playbackState.currentTrack ?: return
     val durationMs = playbackState.durationMs.coerceAtLeast(1L)
 
+    val scroll = rememberScrollState()
     var showFullLyrics by remember { mutableStateOf(false) }
     var isSliding by remember(track.id) { mutableStateOf(false) }
     var sliderFraction by remember(track.id) { mutableFloatStateOf(0f) }
@@ -127,7 +134,7 @@ fun NowPlayingScreen(
         animationSpec = tween(durationMillis = 450),
         label = "nowPlayingBackdrop",
     )
-    val lyricsCardColor by animateColorAsState(
+    val lyricsCardColor = animateColorAsState(
         targetValue = rawAccent.toLyricsCardTint(),
         animationSpec = tween(durationMillis = 450),
         label = "lyricsCardTint",
@@ -153,20 +160,24 @@ fun NowPlayingScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colorStops = arrayOf(
-                        0.0f to backdropTop,
-                        0.55f to Color(0xFF171717),
-                        1.0f to PulseBackground,
-                    ),
-                ),
-            ),
+            .drawWithCache {
+                val gradient = Brush.verticalGradient(
+                    0f to backdropTop, .55f to Color(0xFF171717), 1f to PulseBackground,
+                )
+                onDrawBehind { drawRect(gradient) }
+            },
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
+                .playerSwipes(motion, mini = false) { direction ->
+                    !showFullLyrics && !isSliding && when (direction) {
+                        Swipe.LEFT, Swipe.RIGHT -> true
+                        Swipe.DOWN -> scroll.value == 0
+                        Swipe.UP -> motion.sheet.value < 1f
+                    }
+                }
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .padding(bottom = 28.dp),
@@ -221,88 +232,89 @@ fun NowPlayingScreen(
 
             Spacer(modifier = Modifier.height(22.dp))
 
-            // Hero Artwork (crisp 8dp Spotify radius, generous 24dp horizontal margin)
-            ArtworkImage(
-                url = highResArtworkUrl,
-                fallbackUrl = enrichedArtworkUrl ?: track.artworkUrl,
-                contentDescription = track.title,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp)
-                    .aspectRatio(1f)
-                    .shadow(20.dp, RoundedCornerShape(8.dp)),
-                shape = RoundedCornerShape(8.dp),
-                iconSize = 84.dp,
-            )
-
-            Spacer(modifier = Modifier.height(32.dp))
-
-            // Title + Artist + Spotify Green Checkmark
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 24.dp, end = 18.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                ) {
-                    Text(
-                        text = track.title,
-                        style = MaterialTheme.typography.headlineMedium.copy(
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Bold,
-                        ),
-                        color = PulseTextPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+            TrackStrip(playbackState, motion) { item, current ->
+                Column(Modifier.fillMaxWidth()) {
+                    ArtworkImage(
+                        url = remember(item.artworkUrl) { playerArtworkOverride(item.artworkUrl) ?: item.artworkUrl },
+                        fallbackUrl = if (current) enrichedArtworkUrl ?: item.artworkUrl else item.artworkUrl,
+                        contentDescription = item.title,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp)
+                            .aspectRatio(1f),
+                        shape = RoundedCornerShape(8.dp),
+                        iconSize = 84.dp,
                     )
+                    Spacer(modifier = Modifier.height(32.dp))
+
+                    // Title + Artist + Spotify Green Checkmark
                     Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 24.dp, end = 18.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.clickable(enabled = track.artistId != null && onArtistClick != null) {
-                            if (track.artistId != null && onArtistClick != null) {
-                                onArtistClick(track.artistId, track.artistName)
-                            }
-                        },
                     ) {
-                        if (track.source == TrackSource.LOCAL) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(2.dp))
-                                    .background(Color(0xFFA7A7A7))
-                                    .padding(horizontal = 4.dp, vertical = 1.dp),
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Text(
+                                text = item.title,
+                                style = MaterialTheme.typography.headlineMedium.copy(
+                                    fontSize = 22.sp,
+                                    fontWeight = FontWeight.Bold,
+                                ),
+                                color = PulseTextPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.clickable(enabled = current && item.artistId != null && onArtistClick != null) {
+                                    if (item.artistId != null && onArtistClick != null) {
+                                        onArtistClick(item.artistId, item.artistName)
+                                    }
+                                },
                             ) {
+                                if (item.source == TrackSource.LOCAL) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(2.dp))
+                                            .background(Color(0xFFA7A7A7))
+                                            .padding(horizontal = 4.dp, vertical = 1.dp),
+                                    ) {
+                                        Text(
+                                            text = "L",
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                            ),
+                                            color = Color(0xFF121212),
+                                        )
+                                    }
+                                }
                                 Text(
-                                    text = "L",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.ExtraBold,
+                                    text = item.artistName,
+                                    style = MaterialTheme.typography.bodyLarge.copy(
+                                        fontSize = 15.5.sp,
+                                        fontWeight = FontWeight.Normal,
                                     ),
-                                    color = Color(0xFF121212),
+                                    color = PulseTextSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }
-                        Text(
-                            text = track.artistName,
-                            style = MaterialTheme.typography.bodyLarge.copy(
-                                fontSize = 15.5.sp,
-                                fontWeight = FontWeight.Normal,
-                            ),
-                            color = PulseTextSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+
+                        SpotifyLikeButton(
+                            isLiked = current && isLiked,
+                            onClick = { if (current) onToggleLike() },
+                            iconSize = 28.dp,
+                            unlikedTint = Color.White,
                         )
                     }
                 }
-
-                SpotifyLikeButton(
-                    isLiked = isLiked,
-                    onClick = onToggleLike,
-                    iconSize = 28.dp,
-                    unlikedTint = Color.White,
-                )
             }
 
             if (playbackState.errorMessage != null) {
@@ -510,14 +522,16 @@ fun NowPlayingScreen(
             Spacer(modifier = Modifier.height(18.dp))
 
             // Spotify Peeking "Lyrics preview" Card below controls
-            SpotifyLyricsPreviewCard(
-                lyricsState = lyricsState,
-                positionMs = displayedPositionMs,
-                cardColor = lyricsCardColor,
-                onExpand = { showFullLyrics = true },
-                onRetry = onRetryLyrics,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
+            Box {
+                SpotifyLyricsPreviewCard(
+                    lyricsState = lyricsState,
+                    positionMs = displayedPositionMs,
+                    cardColor = lyricsCardColor.value,
+                    onExpand = { showFullLyrics = true },
+                    onRetry = onRetryLyrics,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
 
             // "About the artist" card matching spotify_now_playing_scrolled.png
             if (track.artistId != null && onArtistClick != null) {
@@ -588,7 +602,7 @@ fun NowPlayingScreen(
             FullScreenLyricsOverlay(
                 playbackState = playbackState,
                 lyricsState = lyricsState,
-                backgroundColor = lyricsCardColor,
+                backgroundColor = lyricsCardColor.value,
                 onClose = { showFullLyrics = false },
                 onTogglePlayPause = onTogglePlayPause,
                 onSeekTo = onSeekTo,

@@ -210,7 +210,19 @@ def normalized(text):
     return " ".join(re.findall(r"[^\W_]+", text))
 
 
+def _unique_best(matches):
+    if not matches:
+        return None
+    best = min(rank for rank, _ in matches)
+    tied = {song["id"]: song for rank, song in matches if rank == best}
+    return next(iter(tied.values())) if len(tied) == 1 else None
+
+
 def best_match(title, artist, duration_ms, candidates):
+    return _unique_best(_rank_songs(title, artist, duration_ms, candidates))
+
+
+def _rank_songs(title, artist, duration_ms, candidates):
     expected_title = normalized(base_title(title))
     supplied_title = normalized(title)
     artists = {normalized(name) for name in re.split(r",\s+", artist)}
@@ -218,7 +230,7 @@ def best_match(title, artist, duration_ms, candidates):
     artist_prefixes.update(normalized(artist[:match.start()]) for match in re.finditer(r",\s+", artist))
     artist_prefixes.discard("")
     if not expected_title or not artist_prefixes:
-        return None
+        return []
     matches = []
     for candidate in candidates:
         song = catalog.track(candidate)
@@ -238,7 +250,7 @@ def best_match(title, artist, duration_ms, candidates):
         if difference is not None and difference > min(15_000, max(6_000, duration_ms * 0.05)):
             continue
         matches.append(((difference is None, normalized(song["title"]) != supplied_title, difference or 0), song))
-    return min(matches, key=lambda entry: entry[0], default=(None, None))[1]
+    return matches
 
 
 def video_match(title, artist, duration_ms, candidates):
@@ -248,6 +260,7 @@ def video_match(title, artist, duration_ms, candidates):
     expected = normalized(base_title(title))
     if not primary or not expected:
         return None
+    matches = []
     for item in candidates:
         song = catalog.track(item)
         if not song or not song["duration_seconds"] or abs(song["duration_seconds"] * 1000 - duration_ms) > 3000:
@@ -256,8 +269,9 @@ def video_match(title, artist, duration_ms, candidates):
         label = normalized(base_title(label))
         artist_in_title = label in {f"{primary} {expected}", f"{expected} {primary}"}
         if artist_in_title or (label == expected and normalized(song["artist"].split(", ")[0]) == primary):
-            return {**song, "title": title, "artist": artist, "artist_id": None}
-    return None
+            difference = abs(song["duration_seconds"] * 1000 - duration_ms)
+            matches.append((difference, {**song, "title": title, "artist": artist, "artist_id": None}))
+    return _unique_best(matches)
 
 
 def match_track(title, artist, duration_ms):
@@ -266,9 +280,10 @@ def match_track(title, artist, duration_ms):
         queries = [f"{base_title(title)} {artist}", f"{title} {artist.split(', ')[0]}"]
         for query in dict.fromkeys(q[:160].strip() for q in queries):
             candidates = client.search(query, filter="songs", limit=12)
-            match = best_match(title, artist, duration_ms, candidates)
-            if match:
-                return match
+            matches = _rank_songs(title, artist, duration_ms, candidates)
+            if matches:
+                # Ties need listener input. A less specific fallback cannot resolve them.
+                return _unique_best(matches)
         videos = client.search(queries[-1][:160], filter="videos", limit=10)
         return video_match(title, artist, duration_ms, videos)
 

@@ -99,6 +99,23 @@ interface PlaylistDao {
         return id
     }
 
+    // Imported placeholders have a unique UUID. Update that row without renumbering
+    // the playlist, even when the replacement already occurs elsewhere.
+    @Query("""
+        UPDATE playlist_tracks SET trackId = :newId, occurrence = (
+            SELECT COALESCE(MAX(occurrence), -1) + 1 FROM playlist_tracks
+            WHERE playlistId = :playlistId AND trackId = :newId
+        ) WHERE playlistId = :playlistId AND trackId = :missingId AND occurrence = 0
+    """)
+    suspend fun replacePlaceholder(playlistId: Long, missingId: String, newId: String): Int
+
+    @Transaction
+    suspend fun matchPlaylistTrack(playlistId: Long, missingId: String, track: TrackEntity) {
+        insertMissingTracks(listOf(track))
+        check(replacePlaceholder(playlistId, missingId, track.id) == 1)
+        touchPlaylist(playlistId, System.currentTimeMillis())
+    }
+
     @Query("UPDATE playlists SET name = :name, description = :description, updatedAt = :updatedAt WHERE id = :playlistId")
     suspend fun updatePlaylist(playlistId: Long, name: String, description: String, updatedAt: Long)
 

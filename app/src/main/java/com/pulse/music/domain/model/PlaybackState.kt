@@ -17,4 +17,7 @@ data class PlaybackState(
     val shuffleEnabled: Boolean = false,
     val repeatMode: RepeatMode = RepeatMode.OFF,
     val errorMessage: String? = null,
+    // Media3's actual playback order, including shuffle and repeat.
+    val previousIndex: Int = -1,
+    val nextIndex: Int = -1,
 )

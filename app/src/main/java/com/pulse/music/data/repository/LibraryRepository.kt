@@ -38,6 +38,7 @@ interface LibraryRepository {
     suspend fun renamePlaylist(playlistId: Long, name: String, description: String = "")
     suspend fun deletePlaylist(playlistId: Long)
     suspend fun addTrackToPlaylist(playlistId: Long, track: Track)
+    suspend fun matchPlaylistTrack(playlistId: Long, missingId: String, track: Track)
     suspend fun removeTrackFromPlaylist(playlistId: Long, trackId: String)
 
     fun observeRecentlyPlayed(limit: Int = 30): Flow<List<Track>>
@@ -169,6 +170,11 @@ class DefaultLibraryRepository @Inject constructor(
             ),
         )
         playlistDao.touchPlaylist(playlistId, now)
+    }
+
+    override suspend fun matchPlaylistTrack(playlistId: Long, missingId: String, track: Track) {
+        require(missingId.startsWith("unmatched:") && track.isPlayable && track.id != missingId)
+        playlistDao.matchPlaylistTrack(playlistId, missingId, track.toEntity())
     }
 
     override suspend fun removeTrackFromPlaylist(playlistId: Long, trackId: String) {

@@ -68,7 +68,9 @@ function likeButton(track) {
 
 function now() {
   const t = current()
-  $('#now').innerHTML = t ? `<div class="item">${cover(t)}<span><b>${esc(t.title)}</b><small>${esc(t.artist)}</small></span></div>${likeButton(t)}` : ''
+  const tag=compact.matches?'button':'div'
+  $('#now').innerHTML = t ? `<${tag} class="item">${cover(t)}<span><b>${esc(t.title)}</b><small>${esc(t.artist)}</small></span></${tag}>${likeButton(t)}` : ''
+  if(t) $('#now .item').inert=player.open
   $('#duration').textContent = clock(t?.duration_seconds)
   refresh()
 }
@@ -112,16 +114,26 @@ function hero(tracks) {
     <a class="pill outline" href="#mix">View songs</a></div></section>`
 }
 
-function trackList(name, tracks, extra='') {
+function trackList(name, tracks, extra='', missing=0) {
   displayed=tracks
   const start=tracks.findIndex(t=>t.id)
-  return `<h1>${esc(name)}</h1><div class="actions">
+  const body=rows(tracks) || (missing ? '<p>No playable songs yet. Tap the match count to find them.</p>'
+    : '<p>Nothing here yet. <a href="#search">Find music</a></p>')
+  const indicator=missing ? `<button id="show-missing" aria-haspopup="dialog" aria-controls="match-dialog">
+    ${missing} ${missing===1?'needs':'need'} a match ${icon('forward')}</button>` : ''
+  return `<h1 tabindex="-1">${esc(name)}</h1><div class="actions">
     ${start<0?'':`<button class="green pill" data-play="${start}">${icon('play')} Play</button>`}
-    <span>${countSongs(tracks.length)}</span>${extra}</div>`+
-    (rows(tracks)||'<p>Nothing here yet. <a href="#search">Find music</a></p>')
+    <span class="playlist-count">${countSongs(tracks.length)}${indicator}</span>${extra}</div>`+body
+}
+
+function playlistPage(list) {
+  const songs=list.tracks.filter(t=>t.id)
+  return trackList(list.name,songs,'<button class="pill outline" id="remove">Remove playlist</button>',
+    list.tracks.length-songs.length)
 }
 
 async function render() {
+  if(matchDialog.open) matchDialog.close()
   view?.abort()
   view = new AbortController()
   const signal=view.signal
@@ -151,7 +163,7 @@ async function render() {
     } else if(route==='list') {
       const list=library.find(p=>p.id===id)
       if(!list) throw Error('Playlist not found in this browser.')
-      html=trackList(list.name,list.tracks,'<button class="pill outline" id="remove">Remove playlist</button>')
+      html=playlistPage(list)
     } else if(['likes','recent','queue'].includes(route)) {
       html=trackList(...({likes:['Liked Songs',likes],recent:['Recently played',recent],queue:['Play queue',queue]})[route])
     } else if(['collections','artists'].includes(route)) {
@@ -167,6 +179,7 @@ async function render() {
       if(!current() && displayed.length) { queue=displayed; now() }
     }
     content.innerHTML=html
+    animatePage()
     refresh()
   } catch(error) {
     if(!signal.aborted) content.innerHTML=`<p>${esc(error.message)}</p><button class="pill" id="retry">Try again</button>`
@@ -188,7 +201,13 @@ window.addEventListener('hashchange',render)
 document.addEventListener('click',e=>{
   const btn=e.target.closest('button')
   if(!btn) return
-  if(btn.dataset.step) {
+  if(btn.id==='show-missing') {
+    const list=library.find(p=>'list/'+p.id===page())
+    if(list) showMissing(list)
+  } else if(btn.dataset.missing!=null) {
+    const list=library.find(p=>'list/'+p.id===page())
+    if(list) openMatch(list, Number(btn.dataset.missing))
+  } else if(btn.dataset.step) {
     const cards=btn.closest('section').querySelector('.cards')
     cards.scrollBy({left:Number(btn.dataset.step)*cards.clientWidth,behavior:'smooth'})
   } else if(btn.dataset.play!=null) {
@@ -266,14 +285,273 @@ audio.onvolumechange=()=>{
 }
 fill($('#volume'))
 
-const dialog=$('dialog'), form=$('#import'), status=$('#status'), progress=$('progress')
+// One set of transport controls stays mounted while the compact player expands.
+const compact=matchMedia('(max-width:760px)')
+const reducedMotion=matchMedia('(prefers-reduced-motion:reduce)')
+const footer=$('footer'), player=$('#expanded-player')
+const tabs=['home','search','library']
+const tabIndex=()=>tabs.indexOf(page().split('/')[0])
+let lastTab=tabIndex()
+function animatePage() {
+  const next=tabIndex()
+  if(next>=0 && lastTab>=0 && next!==lastTab && compact.matches && !reducedMotion.matches) {
+    content.animate([{transform:`translateX(${next>lastTab?42:-42}px)`,opacity:.45},
+      {transform:'none',opacity:1}],{duration:230,easing:'ease-out'})
+  }
+  lastTab=next
+}
+
+function expandPlayer() {
+  if(!current() || !compact.matches || player.open) return
+  $('#now .item').inert=true
+  player.append(footer)
+  player.showModal()
+}
+let collapsing=false
+async function minimizePlayer() {
+  if(!player.open || collapsing) return
+  collapsing=true
+  if(compact.matches && !reducedMotion.matches) {
+    const exit=player.animate([{transform:getComputedStyle(player).transform},{transform:'translateY(100%)'}],
+      {duration:220,easing:'ease-out'})
+    await exit.finished
+  }
+  player.close()
+  player.before(footer)
+  collapsing=false
+  const item=$('#now .item')
+  if(item) {
+    item.inert=false
+    item.focus({preventScroll:true})
+  }
+}
+$('#minimize').onclick=minimizePlayer
+player.oncancel=e=>{e.preventDefault();minimizePlayer()}
+compact.onchange=()=>{
+  if(!compact.matches) minimizePlayer()
+  now()
+}
+$('#now').addEventListener('click',e=>{
+  if(e.target.closest('.item')) expandPlayer()
+})
+window.addEventListener('hashchange',minimizePlayer)
+
+function bindSwipe(element, controls) {
+  let start, axis, moving, ignoreClick=false
+  function reset() {
+    start=null
+    axis=null
+    if(moving) {
+      const from=moving.style.transform
+      moving.style.removeProperty('transform')
+      if(!collapsing && !reducedMotion.matches) {
+        moving.animate([{transform:from},{transform:'none'}],{duration:175,easing:'ease-out'})
+      }
+      moving=null
+    }
+  }
+  element.addEventListener('pointerdown',e=>{
+    ignoreClick=false
+    if(!e.isPrimary) return reset()
+    if(collapsing || !compact.matches || e.pointerType==='mouse' || e.target.closest('input,.cards,.transport,.progress,.extras,[data-like]')) return
+    if(!controls && (tabIndex()<0 || e.clientX<22 || e.clientX>innerWidth-22)) return
+    const miniItem=controls && !player.open && e.target.closest('#now .item')
+    start={x:e.clientX,y:e.clientY,id:e.pointerId,miniItem}
+  })
+  element.addEventListener('pointermove',e=>{
+    if(!start || e.pointerId!==start.id) return
+    const dx=e.clientX-start.x, dy=e.clientY-start.y
+    if(!axis) {
+      if(Math.hypot(dx,dy)<10) return
+      if(Math.abs(dx)>1.35*Math.abs(dy)) axis='x'
+      else if(controls && Math.abs(dy)>1.35*Math.abs(dx) && (player.open?dy>0:dy<0)) axis='y'
+      else return reset()
+      element.setPointerCapture(e.pointerId)
+      ignoreClick=true
+    }
+    if(controls && !reducedMotion.matches) {
+      moving=axis==='y' && player.open ? player : footer
+      if(axis==='x') moving.style.transform=`translateX(${dx*.22}px)`
+      else moving.style.transform=`translateY(${player.open?Math.max(0,dy):Math.min(0,dy*.35)}px)`
+    }
+  })
+  element.addEventListener('pointercancel',reset)
+  element.addEventListener('pointerup',e=>{
+    if(!start || e.pointerId!==start.id) return
+    const dx=e.clientX-start.x, dy=e.clientY-start.y, horizontal=axis==='x'
+    const vertical=axis==='y' && Math.abs(dy)>1.35*Math.abs(dx)
+    if(vertical && dy>=72) minimizePlayer()
+    // Browsers can suppress the synthetic click just after a drag.
+    const tap=!axis && start.miniItem && start.miniItem.contains(e.target) && Math.hypot(dx,dy)<10
+    const expand=tap || (vertical && dy<=-32 && !player.open)
+    reset()
+    if(horizontal && Math.abs(dx)>=56 && Math.abs(dx)>1.35*Math.abs(dy)) {
+      const step=dx<0?1:-1
+      if(controls) move(step)
+      else {
+        const destination=tabs[tabIndex()+step]
+        if(destination) location.hash=destination
+      }
+    } else if(expand) expandPlayer()
+  })
+  element.addEventListener('click',e=>{
+    if(ignoreClick && e.detail!==0) {
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      ignoreClick=false
+    }
+  },true)
+}
+bindSwipe(content,false)
+bindSwipe(footer,true)
+bindSwipe($('.player-heading'),true)
+
+function matchRow(track, position, candidate) {
+  const detail=[track.artist,track.album,clock(track.duration_seconds ?? track.duration_ms/1000)]
+    .filter(Boolean).join(' • ')
+  return `<button class="item match-row" data-${candidate?'choice':'missing'}="${position}">
+    ${cover(track)}<span><b>${esc(track.title)}</b><small>${esc(detail)}</small></span>
+    ${icon(candidate?'plus':'search')}</button>`
+}
+
+const matchDialog=$('#match-dialog')
+const matchQuery=$('#match-query'), matchStatus=$('#match-status'), matchResults=$('#match-results')
+const missingRows=$('#missing-rows'), matchList=$('#match-list'), matchSearch=$('#match-search')
+let cancelSearch, selectedPosition, listScroll=0
+
+function showMissing(list, returning=false) {
+  cancelSearch?.()
+  const missing=list.tracks.flatMap((track,position)=>track.id?[]:[matchRow(track,position,false)])
+  if(!missing.length) {
+    matchDialog.close()
+    $('#content h1').focus({preventScroll:true})
+    return
+  }
+  $('#match-heading').textContent=`Needs a match (${missing.length})`
+  matchDialog.setAttribute('aria-labelledby','match-heading')
+  matchSearch.hidden=true
+  matchList.hidden=false
+  missingRows.innerHTML=missing.join('')
+  if(!matchDialog.open) matchDialog.showModal()
+  missingRows.scrollTop=returning?listScroll:0
+  const focus=returning && missingRows.querySelector(`[data-missing="${selectedPosition}"]`)
+  ;(focus || $('#match-list .close')).focus({preventScroll:true})
+}
+
+function backToMissing() {
+  const list=library.find(p=>'list/'+p.id===page())
+  if(list) showMissing(list,true)
+  else matchDialog.close()
+}
+
+$('#match-dialog .close').onclick=()=>matchDialog.close()
+$('#match-back').onclick=backToMissing
+matchDialog.oncancel=e=>{
+  if(!matchSearch.hidden) {
+    e.preventDefault()
+    backToMissing()
+  }
+}
+matchDialog.onclose=()=>{
+  cancelSearch?.()
+  cancelSearch=null
+  missingRows.replaceChildren()
+  matchResults.replaceChildren()
+  matchResults.onclick=null
+  matchQuery.oninput=null
+  matchQuery.onkeydown=null
+}
+
+function openMatch(list, position) {
+  const original=list.tracks[position]
+  if(!original || original.id || !matchDialog.open) return
+  listScroll=missingRows.scrollTop
+  selectedPosition=position
+  matchDialog.setAttribute('aria-labelledby','search-heading')
+  matchList.hidden=true
+  matchSearch.hidden=false
+  $('#match-original').textContent=[original.title,original.artist].filter(Boolean).join(' • ')
+  matchQuery.value=[original.title,original.artist].filter(Boolean).join(' ').slice(0,160)
+  let request, debounce
+  function cancel() {
+    clearTimeout(debounce)
+    request?.abort()
+  }
+  cancelSearch=cancel
+  function search(wait=0) {
+    cancel()
+    matchResults.replaceChildren()
+    const term=matchQuery.value.trim()
+    if(term.length<2) {
+      matchStatus.textContent='Enter at least two characters.'
+      return
+    }
+    matchStatus.textContent='Searching…'
+    request=new AbortController()
+    const {signal}=request
+    debounce=setTimeout(async()=>{
+      try {
+        const data=await api('catalog/search?q='+encodeURIComponent(term), null, signal)
+        if(signal.aborted) return
+        const songs=data.tracks.filter(t=>t.id)
+        matchStatus.textContent=songs.length?'Choose a recording':'No results. Try a different title or artist.'
+        matchResults.innerHTML=songs.map((t,i)=>matchRow(t,i,true)).join('')
+        matchResults.scrollTop=0
+        matchResults.onclick=e=>{
+          const button=e.target.closest('[data-choice]')
+          if(!button || !matchDialog.open || signal.aborted) return
+          const choice=songs[Number(button.dataset.choice)]
+          let saved
+          try {
+            // Use the original index even when multiple placeholders have the same title.
+            const next=read('playlists')
+            saved=next.find(p=>p.id===list.id)
+            if(!saved || JSON.stringify(saved.tracks[position])!==JSON.stringify(original)) {
+              matchStatus.textContent='Playlist changed. Reload the page to see the latest version.'
+              return
+            }
+            saved.tracks[position]=choice
+            save('playlists',next)
+            library.splice(0,library.length,...next)
+          } catch {
+            matchStatus.textContent='Couldn’t save the match. Check browser storage and try again.'
+            return
+          }
+          const scrollTop=$('main').scrollTop
+          content.innerHTML=playlistPage(saved)
+          refresh()
+          $('main').scrollTop=scrollTop
+          showMissing(saved,true)
+          if(!matchDialog.open) notify('Matched '+choice.title)
+        }
+      } catch {
+        if(signal.aborted) return
+        matchStatus.innerHTML='Search unavailable. <button class="pill outline">Retry</button>'
+        matchStatus.querySelector('button').onclick=()=>search()
+      }
+    },wait)
+  }
+  matchQuery.oninput=()=>search(300)
+  matchQuery.onkeydown=e=>{
+    if(e.isComposing) return
+    if(e.key==='Enter') search()
+    if(e.key==='Escape') {
+      e.preventDefault()
+      backToMissing()
+    }
+  }
+  matchQuery.focus({preventScroll:true})
+  search()
+}
+
+const dialog=$('#import-dialog'), form=$('#import'), status=$('#status'), progress=$('progress')
 let importing
 document.querySelectorAll('.import').forEach(button=>button.onclick=()=>{
   status.textContent='Beta will match songs and save the playlist in this browser.'
   dialog.showModal()
   $('#link').focus()
 })
-$('.close').onclick=()=>dialog.close()
+$('#import-dialog .close').onclick=()=>dialog.close()
 dialog.onclose=()=>importing?.abort()
 
 form.onsubmit=async e=>{
@@ -311,8 +589,10 @@ form.onsubmit=async e=>{
     dialog.close()
     if(page()==='list/'+id) render()
     else location.hash='list/'+id
-    const missing=list.total_items-tracks.filter(t=>t.id).length
-    notify(`Matched ${list.total_items-missing} of ${list.total_items} songs${missing?' • '+missing+' unavailable':''}`)
+    const missing=tracks.filter(t=>!t.id).length
+    const skipped=list.total_items-tracks.length
+    notify([`Matched ${tracks.length-missing} of ${list.total_items}`,
+      missing && `Needs a match (${missing})`, skipped && `${skipped} skipped`].filter(Boolean).join(' • '))
   } catch(error) {
     if(!signal.aborted) status.textContent=error.name==='QuotaExceededError'?'Browser storage is full. Remove a playlist and retry.':error.message
   } finally {

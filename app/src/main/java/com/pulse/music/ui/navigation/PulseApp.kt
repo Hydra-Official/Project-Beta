@@ -1,9 +1,11 @@
 package com.pulse.music.ui.navigation
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,7 +35,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalFocusManager
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -41,6 +47,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -48,19 +56,22 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.pulse.music.UpdatePrompt
+import com.pulse.music.UpdateSettings
+import com.pulse.music.UpdateViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pulse.music.domain.model.Track
 import com.pulse.music.domain.model.TrackSource
 import com.pulse.music.ui.components.AddToPlaylistSheet
 import com.pulse.music.ui.components.CreatePlaylistDialog
 import com.pulse.music.ui.components.LocalBottomChromePadding
-import com.pulse.music.ui.components.MiniPlayerBar
 import com.pulse.music.ui.components.SpotifyLibraryIcon
 import com.pulse.music.ui.components.TrackActionsSheet
+import com.pulse.music.ui.components.rememberPlayerMotion
 import com.pulse.music.ui.components.rememberNoRippleInteractionSource
 import com.pulse.music.ui.detail.ArtistDetailScreen
 import com.pulse.music.ui.detail.ArtistDetailViewModel
@@ -69,12 +80,13 @@ import com.pulse.music.ui.detail.CollectionDetailScreen
 import com.pulse.music.ui.detail.LikedSongsViewModel
 import com.pulse.music.ui.detail.LocalMusicViewModel
 import com.pulse.music.ui.detail.RecentlyPlayedViewModel
+import com.pulse.music.ui.detail.MatchSheet
 import com.pulse.music.ui.detail.UserPlaylistDetailViewModel
 import com.pulse.music.ui.home.HomeScreen
 import com.pulse.music.ui.home.HomeViewModel
 import com.pulse.music.ui.library.LibraryScreen
 import com.pulse.music.ui.library.LibraryViewModel
-import com.pulse.music.ui.player.NowPlayingScreen
+import com.pulse.music.ui.player.PlayerLayers
 import com.pulse.music.ui.player.PlayerViewModel
 import com.pulse.music.ui.player.QueueBottomSheet
 import com.pulse.music.ui.search.SearchScreen
@@ -83,10 +95,10 @@ import com.pulse.music.ui.theme.PulseBackground
 import com.pulse.music.ui.theme.PulseTextPrimary
 import com.pulse.music.ui.theme.PulseTextSecondary
 
-private enum class TopTab(val route: Any, val label: String) {
-    HOME(HomeRoute, "Home"),
-    SEARCH(SearchRoute, "Search"),
-    LIBRARY(LibraryRoute, "Your Library"),
+private enum class TopTab(val label: String) {
+    HOME("Home"),
+    SEARCH("Search"),
+    LIBRARY("Your Library"),
 }
 
 private data class TrackMenuContext(
@@ -104,13 +116,18 @@ fun PulseApp(
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    val playbackState by playerViewModel.playbackState.collectAsStateWithLifecycle()
-    val lyricsState by playerViewModel.lyricsState.collectAsStateWithLifecycle()
+    val playback = playerViewModel.playbackState.collectAsStateWithLifecycle()
+    // A clock tick only changes the player, never the lists behind it.
+    val playbackState by remember(playback) {
+        derivedStateOf { playback.value.copy(positionMs = 0L) }
+    }
+    val motion = rememberPlayerMotion(playbackState, playerViewModel::skipNext, playerViewModel::swipePrevious)
+    val updates: UpdateViewModel = viewModel()
+    UpdatePrompt(updates, playbackState.isPlaying || playbackState.isBuffering)
     val enrichedArtworkUrl by playerViewModel.enrichedArtworkUrl.collectAsStateWithLifecycle()
     val likedTrackIds by playerViewModel.likedTrackIds.collectAsStateWithLifecycle()
     val playlists by playerViewModel.playlists.collectAsStateWithLifecycle()
 
-    var showNowPlaying by remember { mutableStateOf(false) }
     var showQueueSheet by remember { mutableStateOf(false) }
     var trackMenuContext by remember { mutableStateOf<TrackMenuContext?>(null) }
     var addToPlaylistTrack by remember { mutableStateOf<Track?>(null) }
@@ -118,7 +135,7 @@ fun PulseApp(
 
     LaunchedEffect(openNowPlayingSignal) {
         if (openNowPlayingSignal > 0 && playbackState.currentTrack != null) {
-            showNowPlaying = true
+            motion.expand()
         }
     }
 
@@ -134,25 +151,19 @@ fun PulseApp(
         }
     }
 
-    BackHandler(enabled = showNowPlaying) {
-        showNowPlaying = false
-    }
-
     val navBackStackEntry by navController.currentBackStackEntryAsState()
-    val currentDestination = navBackStackEntry?.destination
-
+    val onTabs = navBackStackEntry?.destination?.hasRoute<HomeRoute>() == true
+    val pager = rememberPagerState { TopTab.entries.size }
+    val scope = rememberCoroutineScope()
+    val focusManager = LocalFocusManager.current
     val navigateToTopTab: (TopTab) -> Unit = { tab ->
-        navController.navigate(tab.route) {
-            popUpTo(navController.graph.findStartDestination().id) {
-                saveState = true
-            }
-            launchSingleTop = true
-            restoreState = true
-        }
+        if (!onTabs) navController.popBackStack<HomeRoute>(inclusive = false)
+        scope.launch { pager.animateScrollToPage(tab.ordinal) }
     }
+    LaunchedEffect(pager.currentPage) { focusManager.clearFocus() }
 
     val navigateToArtist: (String, String) -> Unit = { artistId, artistName ->
-        showNowPlaying = false
+        motion.collapse()
         navController.navigate(
             ArtistDetailRoute(
                 artistId = artistId,
@@ -175,91 +186,117 @@ fun PulseApp(
             NavHost(
                 navController = navController,
                 startDestination = HomeRoute,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().graphicsLayer {
+                    // The detail screen stays stationary underneath the moving player.
+                    if (!onTabs && hasMiniPlayer) compositingStrategy = CompositingStrategy.Offscreen
+                },
+                enterTransition = { fadeIn(tween(180)) },
+                exitTransition = { fadeOut(tween(150)) },
             ) {
+                composable<SettingsRoute> {
+                    UpdateSettings(updates, playbackState.isPlaying || playbackState.isBuffering, onBack = { navController.popBackStack() })
+                }
                 composable<HomeRoute> {
-                    val vm: HomeViewModel = hiltViewModel()
-                    val state by vm.uiState.collectAsStateWithLifecycle()
-                    HomeScreen(
-                        uiState = state,
-                        playbackState = playbackState,
-                        likedTrackIds = likedTrackIds,
-                        onSelectGenre = vm::selectGenre,
-                        onRefresh = vm::refresh,
-                        onPlayTrack = playerViewModel::playTrack,
-                        onToggleLike = playerViewModel::toggleLike,
-                        onMoreTrack = { track -> trackMenuContext = TrackMenuContext(track) },
-                        onOpenAlbum = { album ->
-                            navController.navigate(
-                                CatalogCollectionRoute(
-                                    collectionId = album.id,
-                                    title = album.title,
-                                    isAlbum = album.isAlbum,
-                                ),
-                            )
-                        },
-                        onOpenLikedSongs = { navController.navigate(LikedSongsRoute) },
-                        onOpenLocalMusic = { navController.navigate(LocalMusicRoute) },
-                        onOpenRecentlyPlayed = { navController.navigate(RecentlyPlayedRoute) },
-                        onOpenUserPlaylist = { id -> navController.navigate(UserPlaylistRoute(id)) },
-                    )
-                }
-
-                composable<SearchRoute> {
-                    val vm: SearchViewModel = hiltViewModel()
-                    val state by vm.uiState.collectAsStateWithLifecycle()
-                    SearchScreen(
-                        uiState = state,
-                        playbackState = playbackState,
-                        likedTrackIds = likedTrackIds,
-                        onQueryChange = vm::onQueryChange,
-                        onClearQuery = vm::clearQuery,
-                        onRemoveRecentQuery = vm::removeRecentQuery,
-                        onSelectFilter = vm::selectFilter,
-                        onPlayTrack = playerViewModel::playTrack,
-                        onToggleLike = playerViewModel::toggleLike,
-                        onMoreTrack = { track -> trackMenuContext = TrackMenuContext(track) },
-                        onOpenArtist = { artist -> navigateToArtist(artist.id, artist.name) },
-                        onOpenAlbum = { album ->
-                            navController.navigate(
-                                CatalogCollectionRoute(
-                                    collectionId = album.id,
-                                    title = album.title,
-                                    isAlbum = album.isAlbum,
-                                ),
-                            )
-                        },
-                    )
-                }
-
-                composable<LibraryRoute> {
-                    val vm: LibraryViewModel = hiltViewModel()
-                    val state by vm.uiState.collectAsStateWithLifecycle()
-                    val playlistImport by vm.playlistImport.collectAsStateWithLifecycle()
-                    LaunchedEffect(audioPermissionRevision) {
-                        vm.refreshLocalAudio()
+                    BackHandler(enabled = pager.currentPage != 0 && !motion.isOpen) {
+                        navigateToTopTab(TopTab.HOME)
                     }
-                    LibraryScreen(
-                        uiState = state,
-                        playbackState = playbackState,
-                        likedTrackIds = likedTrackIds,
-                        onSelectFilter = vm::selectFilter,
-                        onCreatePlaylist = vm::createPlaylist,
-                        playlistImport = playlistImport,
-                        onImportPlaylist = vm::importSpotifyPlaylist,
-                        onClosePlaylistImport = vm::closePlaylistImport,
-                        onRenamePlaylist = vm::renamePlaylist,
-                        onDeletePlaylist = vm::deletePlaylist,
-                        onOpenSearch = { navigateToTopTab(TopTab.SEARCH) },
-                        onOpenLikedSongs = { navController.navigate(LikedSongsRoute) },
-                        onOpenLocalMusic = { navController.navigate(LocalMusicRoute) },
-                        onOpenRecentlyPlayed = { navController.navigate(RecentlyPlayedRoute) },
-                        onOpenPlaylist = { id -> navController.navigate(UserPlaylistRoute(id)) },
-                        onPlayTrack = playerViewModel::playTrack,
-                        onToggleLike = playerViewModel::toggleLike,
-                        onMoreTrack = { track -> trackMenuContext = TrackMenuContext(track) },
-                        onRequestAudioPermission = onRequestAudioPermission,
-                    )
+                    HorizontalPager(
+                        state = pager,
+                        modifier = Modifier.fillMaxSize(),
+                        beyondViewportPageCount = TopTab.entries.size - 1,
+                    ) { page ->
+                        val layer = Modifier.graphicsLayer {
+                            compositingStrategy = CompositingStrategy.Offscreen
+                        }
+                        when (TopTab.entries[page]) {
+                            TopTab.HOME -> {
+                                val vm: HomeViewModel = hiltViewModel()
+                                val state by vm.uiState.collectAsStateWithLifecycle()
+                                HomeScreen(
+                                    modifier = layer,
+                                    onSettings = { navController.navigate(SettingsRoute) { launchSingleTop = true } },
+                                    uiState = state,
+                                    playbackState = playbackState,
+                                    likedTrackIds = likedTrackIds,
+                                    onSelectGenre = vm::selectGenre,
+                                    onRefresh = vm::refresh,
+                                    onPlayTrack = playerViewModel::playTrack,
+                                    onToggleLike = playerViewModel::toggleLike,
+                                    onMoreTrack = { track -> trackMenuContext = TrackMenuContext(track) },
+                                    onOpenAlbum = { album ->
+                                        navController.navigate(
+                                            CatalogCollectionRoute(
+                                                collectionId = album.id,
+                                                title = album.title,
+                                                isAlbum = album.isAlbum,
+                                            ),
+                                        )
+                                    },
+                                    onOpenLikedSongs = { navController.navigate(LikedSongsRoute) },
+                                    onOpenLocalMusic = { navController.navigate(LocalMusicRoute) },
+                                    onOpenRecentlyPlayed = { navController.navigate(RecentlyPlayedRoute) },
+                                    onOpenUserPlaylist = { id -> navController.navigate(UserPlaylistRoute(id)) },
+                                )
+                            }
+                            TopTab.SEARCH -> {
+                                val vm: SearchViewModel = hiltViewModel()
+                                val state by vm.uiState.collectAsStateWithLifecycle()
+                                SearchScreen(
+                                    modifier = layer,
+                                    uiState = state,
+                                    playbackState = playbackState,
+                                    likedTrackIds = likedTrackIds,
+                                    onQueryChange = vm::onQueryChange,
+                                    onClearQuery = vm::clearQuery,
+                                    onRemoveRecentQuery = vm::removeRecentQuery,
+                                    onSelectFilter = vm::selectFilter,
+                                    onPlayTrack = playerViewModel::playTrack,
+                                    onToggleLike = playerViewModel::toggleLike,
+                                    onMoreTrack = { track -> trackMenuContext = TrackMenuContext(track) },
+                                    onOpenArtist = { artist -> navigateToArtist(artist.id, artist.name) },
+                                    onOpenAlbum = { album ->
+                                        navController.navigate(
+                                            CatalogCollectionRoute(
+                                                collectionId = album.id,
+                                                title = album.title,
+                                                isAlbum = album.isAlbum,
+                                            ),
+                                        )
+                                    },
+                                )
+                            }
+                            TopTab.LIBRARY -> {
+                                val vm: LibraryViewModel = hiltViewModel()
+                                val state by vm.uiState.collectAsStateWithLifecycle()
+                                val playlistImport by vm.playlistImport.collectAsStateWithLifecycle()
+                                LaunchedEffect(audioPermissionRevision) {
+                                    vm.refreshLocalAudio()
+                                }
+                                LibraryScreen(
+                                    modifier = layer,
+                                    uiState = state,
+                                    playbackState = playbackState,
+                                    likedTrackIds = likedTrackIds,
+                                    onSelectFilter = vm::selectFilter,
+                                    onCreatePlaylist = vm::createPlaylist,
+                                    playlistImport = playlistImport,
+                                    onImportPlaylist = vm::importSpotifyPlaylist,
+                                    onClosePlaylistImport = vm::closePlaylistImport,
+                                    onRenamePlaylist = vm::renamePlaylist,
+                                    onDeletePlaylist = vm::deletePlaylist,
+                                    onOpenSearch = { navigateToTopTab(TopTab.SEARCH) },
+                                    onOpenLikedSongs = { navController.navigate(LikedSongsRoute) },
+                                    onOpenLocalMusic = { navController.navigate(LocalMusicRoute) },
+                                    onOpenRecentlyPlayed = { navController.navigate(RecentlyPlayedRoute) },
+                                    onOpenPlaylist = { id -> navController.navigate(UserPlaylistRoute(id)) },
+                                    onPlayTrack = playerViewModel::playTrack,
+                                    onToggleLike = playerViewModel::toggleLike,
+                                    onMoreTrack = { track -> trackMenuContext = TrackMenuContext(track) },
+                                    onRequestAudioPermission = onRequestAudioPermission,
+                                )
+                            }
+                        }
+                    }
                 }
 
                 composable<CatalogCollectionRoute> {
@@ -296,9 +333,22 @@ fun PulseApp(
                                 removeFromPlaylistAction = { vm.removeTrack(track.id) },
                             )
                         },
+                        onShowMissing = vm::showMissing,
                         onRenamePlaylist = vm::rename,
                         onDeletePlaylist = vm::delete,
                     )
+                    val match by vm.match.collectAsStateWithLifecycle()
+                    match?.let {
+                        MatchSheet(
+                            state = it,
+                            tracks = state.missingTracks,
+                            open = vm::openMatch,
+                            search = vm::searchMatches,
+                            choose = vm::chooseMatch,
+                            back = vm::showMissing,
+                            close = vm::closeMatch,
+                        )
+                    }
                 }
 
                 composable<LikedSongsRoute> {
@@ -402,21 +452,7 @@ fun PulseApp(
                     )
                     .padding(top = 14.dp),
             ) {
-                if (playbackState.currentTrack != null) {
-                    val currentId = playbackState.currentTrack?.id
-                    MiniPlayerBar(
-                        playbackState = playbackState,
-                        isLiked = currentId != null && currentId in likedTrackIds,
-                        fallbackArtworkUrl = enrichedArtworkUrl,
-                        onClick = { showNowPlaying = true },
-                        onTogglePlayPause = playerViewModel::togglePlayPause,
-                        onSkipNext = playerViewModel::skipNext,
-                        onToggleLike = {
-                            playbackState.currentTrack?.let(playerViewModel::toggleLike)
-                        },
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                }
+                if (hasMiniPlayer) Spacer(modifier = Modifier.height(60.dp))
 
                 // Compact Spotify 3-Tab Bottom Navigation Bar (Home, Search, Your Library)
                 Row(
@@ -427,7 +463,7 @@ fun PulseApp(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     TopTab.entries.forEach { tab ->
-                        val selected = currentDestination?.hasRoute(tab.route::class) == true
+                        val selected = pager.currentPage == tab.ordinal
                         val tint = if (selected) PulseTextPrimary else PulseTextSecondary
                         Column(
                             modifier = Modifier
@@ -477,35 +513,20 @@ fun PulseApp(
                 }
             }
 
-            // Full-Screen Now Playing Overlay
-            AnimatedVisibility(
-                visible = showNowPlaying && playbackState.currentTrack != null,
-                enter = slideInVertically(initialOffsetY = { it }),
-                exit = slideOutVertically(targetOffsetY = { it }),
-                modifier = Modifier.align(Alignment.BottomCenter),
-            ) {
-                val activeTrack = playbackState.currentTrack
-                if (activeTrack != null) {
-                    NowPlayingScreen(
-                        playbackState = playbackState,
-                        lyricsState = lyricsState,
-                        isLiked = activeTrack.id in likedTrackIds,
-                        onCollapse = { showNowPlaying = false },
-                        onTogglePlayPause = playerViewModel::togglePlayPause,
-                        onSkipNext = playerViewModel::skipNext,
-                        onSkipPrevious = playerViewModel::skipPrevious,
-                        onSeekTo = playerViewModel::seekTo,
-                        onToggleShuffle = playerViewModel::toggleShuffle,
-                        onCycleRepeat = playerViewModel::cycleRepeatMode,
-                        onToggleLike = { playerViewModel.toggleLike(activeTrack) },
-                        onOpenQueue = { showQueueSheet = true },
-                        onAddToPlaylist = { addToPlaylistTrack = activeTrack },
-                        onMoreClick = { trackMenuContext = TrackMenuContext(activeTrack) },
-                        onRetryLyrics = playerViewModel::retryLyrics,
-                        enrichedArtworkUrl = enrichedArtworkUrl,
-                        onArtistClick = navigateToArtist,
-                    )
-                }
+            if (hasMiniPlayer) {
+                BackHandler(enabled = motion.isOpen, onBack = motion::collapse)
+                PlayerLayers(
+                    playback = playback,
+                    motion = motion,
+                    bottomChromeHeight = bottomChromeHeight - 8.dp,
+                    playerViewModel = playerViewModel,
+                    enrichedArtworkUrl = enrichedArtworkUrl,
+                    likedTrackIds = likedTrackIds,
+                    onOpenQueue = { showQueueSheet = true },
+                    onAddToPlaylist = { addToPlaylistTrack = it },
+                    onMoreClick = { trackMenuContext = TrackMenuContext(it) },
+                    onArtistClick = navigateToArtist,
+                )
             }
 
             // Up Next Queue Sheet

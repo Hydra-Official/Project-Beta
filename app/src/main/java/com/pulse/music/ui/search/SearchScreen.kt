@@ -49,7 +49,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -300,7 +299,6 @@ private fun SearchBrowseContent(
                                 .offset(x = 12.dp, y = 10.dp)
                                 .size(66.dp)
                                 .rotate(24f)
-                                .shadow(8.dp, RoundedCornerShape(6.dp))
                                 .clip(RoundedCornerShape(6.dp))
                                 .background(Color.Black.copy(alpha = 0.28f)),
                             contentAlignment = Alignment.Center,

@@ -21,6 +21,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.History
@@ -89,6 +92,7 @@ fun HomeScreen(
     onOpenLocalMusic: () -> Unit,
     onOpenRecentlyPlayed: () -> Unit,
     onOpenUserPlaylist: (Long) -> Unit,
+    onSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val bottomPadding = LocalBottomChromePadding.current + 16.dp
@@ -219,7 +223,8 @@ fun HomeScreen(
                         onClick = onRefresh,
                     )
                     LazyRow(
-                        contentPadding = PaddingValues(start = 10.dp, end = 16.dp),
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(start = 10.dp, end = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         items(HomeViewModel.GENRES) { genre ->
@@ -230,6 +235,9 @@ fun HomeScreen(
                                 onClick = { onSelectGenre(genre) },
                             )
                         }
+                    }
+                    IconButton(onClick = onSettings) {
+                        Icon(Icons.Rounded.Settings, contentDescription = "Settings", tint = PulseTextPrimary)
                     }
                 }
             }

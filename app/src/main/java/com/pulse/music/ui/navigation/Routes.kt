@@ -6,12 +6,6 @@ import kotlinx.serialization.Serializable
 data object HomeRoute
 
 @Serializable
-data object SearchRoute
-
-@Serializable
-data object LibraryRoute
-
-@Serializable
 data class CatalogCollectionRoute(
     val collectionId: String,
     val title: String = "",
@@ -37,3 +31,6 @@ data class ArtistDetailRoute(
     val artistId: String,
     val artistName: String = "",
 )
+
+@Serializable
+data object SettingsRoute

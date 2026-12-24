@@ -74,6 +74,17 @@ class SpotifyPlaylistTest(unittest.TestCase):
             self.assertEqual(result["visible_items"], 3)
             self.assertEqual([track["title"] for track in result["tracks"]], ["First", "Second"])
 
+    def test_ambiguous_matches_are_left_for_the_listener(self):
+        a = {"videoId": "abc123DEF45", "title": "Song", "artists": [{"name": "Singer"}], "duration_seconds": 180}
+        b = {**a, "videoId": "abc123DEF46"}
+        client = MagicMock()
+        client.search.return_value = [a, b]
+        with patch("catalog.with_catalog", side_effect=lambda lookup: lookup(client)):
+            self.assertEqual(spotify_playlist.match_track("Song", "Singer", 180000), {"track": None})
+        client.search.assert_called_once()
+        self.assertIsNone(spotify_playlist.video_match("Song", "Singer", 180000, [a, b]))
+        self.assertEqual(spotify_playlist.best_match("Song", "Singer", 180000, [a, a])["id"], a["videoId"])
+
     def test_video_matching_requires_artist_title_and_duration(self):
         video = {"videoId": "abc123DEF45", "title": "Singer - Song (Lyrics)", "duration_seconds": 183}
         self.assertIsNotNone(spotify_playlist.video_match("Song", "Singer", 182000, [video]))

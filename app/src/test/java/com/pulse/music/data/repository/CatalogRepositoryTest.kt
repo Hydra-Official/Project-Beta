@@ -172,6 +172,7 @@ class CatalogRepositoryTest {
         override suspend fun renamePlaylist(playlistId: Long, name: String, description: String) = Unit
         override suspend fun deletePlaylist(playlistId: Long) = Unit
         override suspend fun addTrackToPlaylist(playlistId: Long, track: Track) = Unit
+        override suspend fun matchPlaylistTrack(playlistId: Long, missingId: String, track: Track) = Unit
         override suspend fun removeTrackFromPlaylist(playlistId: Long, trackId: String) = Unit
         override fun observeRecentlyPlayed(limit: Int): Flow<List<Track>> = emptyFlow()
         override suspend fun recordPlayed(track: Track) = Unit

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
@@ -59,7 +61,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pulse.music.domain.model.PlaybackState
 import com.pulse.music.domain.model.Track
-import com.pulse.music.domain.model.TrackSource
 import com.pulse.music.ui.components.ArtworkImage
 import com.pulse.music.ui.components.BetaProfileBadge
 import com.pulse.music.ui.components.CreatePlaylistDialog
@@ -96,6 +97,7 @@ fun CollectionDetailScreen(
     onRetry: (() -> Unit)? = null,
     onRequestAudioPermission: (() -> Unit)? = null,
     onRenamePlaylist: ((String, String) -> Unit)? = null,
+    onShowMissing: (() -> Unit)? = null,
     onDeletePlaylist: (() -> Unit)? = null,
     onOpenArtist: ((artistId: String, artistName: String) -> Unit)? = null,
 ) {
@@ -124,6 +126,8 @@ fun CollectionDetailScreen(
         label = "collectionBackdrop",
     )
 
+    val songs = uiState.tracks
+    val missingCount = uiState.missingTracks.size
     val totalDurationLabel = remember(uiState.tracks) {
         val totalMin = uiState.tracks.sumOf { it.durationMs } / 60_000L
         when {
@@ -359,11 +363,33 @@ fun CollectionDetailScreen(
                         append(totalDurationLabel)
                     }
                 }
-                Text(
-                    text = statsLine,
-                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.5.sp),
-                    color = PulseTextSecondary,
-                )
+                FlowRow(
+                    verticalArrangement = Arrangement.Center,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = statsLine,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.5.sp),
+                        color = PulseTextSecondary,
+                        modifier = Modifier.align(Alignment.CenterVertically),
+                    )
+                    if (missingCount > 0 && onShowMissing != null) {
+                        Row(
+                            modifier = Modifier.clip(CircleShape)
+                                .clickable(onClick = onShowMissing)
+                                .padding(horizontal = 6.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = if (missingCount == 1) "1 needs a match" else "$missingCount need a match",
+                                color = PulseGreen,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Icon(Icons.Rounded.ChevronRight, null, tint = PulseGreen, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
 
                 if (!uiState.description.isNullOrBlank()) {
                     Spacer(modifier = Modifier.height(6.dp))
@@ -414,11 +440,11 @@ fun CollectionDetailScreen(
                         }
                     }
 
-                    if (uiState.tracks.isNotEmpty()) {
+                    if (songs.isNotEmpty()) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 IconButton(
-                                    onClick = { onPlayAll(uiState.tracks, true) },
+                                    onClick = { onPlayAll(songs, true) },
                                     modifier = Modifier.size(44.dp),
                                 ) {
                                     Icon(
@@ -437,7 +463,7 @@ fun CollectionDetailScreen(
                             }
                             Spacer(modifier = Modifier.width(10.dp))
                             Surface(
-                                onClick = { onPlayAll(uiState.tracks, false) },
+                                onClick = { onPlayAll(songs, false) },
                                 shape = CircleShape,
                                 color = PulseGreen,
                                 modifier = Modifier.size(52.dp),
@@ -536,7 +562,8 @@ fun CollectionDetailScreen(
         } else if (uiState.tracks.isEmpty()) {
             item {
                 Text(
-                    text = "No songs here yet. Tap the save icon or menu on any track to add songs.",
+                    text = if (missingCount > 0) "No playable songs yet. Tap the match count to find them."
+                    else "No songs here yet. Tap the save icon or menu on any track to add songs.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = PulseTextSecondary,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp),
@@ -544,7 +571,7 @@ fun CollectionDetailScreen(
             }
         } else {
             itemsIndexed(
-                items = uiState.tracks,
+                items = songs,
                 key = { index, track -> "${track.id}_$index" },
             ) { _, track ->
                 TrackRow(
@@ -552,7 +579,7 @@ fun CollectionDetailScreen(
                     isCurrentTrack = playbackState.currentTrack?.id == track.id,
                     isPlaying = playbackState.isPlaying,
                     isLiked = track.id in likedTrackIds,
-                    onClick = { onPlayTrack(track, uiState.tracks) },
+                    onClick = { onPlayTrack(track, songs) },
                     onToggleLike = { onToggleLike(track) },
                     onMoreClick = { onMoreTrack(track) },
                 )
