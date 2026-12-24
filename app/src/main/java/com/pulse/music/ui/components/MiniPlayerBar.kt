@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.CircularProgressIndicator
@@ -40,7 +39,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pulse.music.domain.model.PlaybackState
-import com.pulse.music.domain.model.TrackSource
+import com.pulse.music.ui.player.AudioOutput
 import com.pulse.music.ui.theme.PulseGreen
 import com.pulse.music.ui.theme.PulseMiniPlayerSurface
 import com.pulse.music.ui.theme.PulseTextPrimary
@@ -51,6 +50,7 @@ import com.pulse.music.ui.theme.toMiniPlayerTint
 @Composable
 internal fun MiniPlayerBar(
     playbackState: PlaybackState,
+    output: AudioOutput,
     isLiked: Boolean,
     onClick: () -> Unit,
     onTogglePlayPause: () -> Unit,
@@ -83,7 +83,7 @@ internal fun MiniPlayerBar(
             .height(56.dp)
             .playerSwipes(motion, mini = true)
             .clip(RoundedCornerShape(6.dp))
-            .clickable(onClick = onClick),
+            .clickable(onClickLabel = "Expand player", onClick = onClick),
         color = containerColor,
         tonalElevation = 0.dp,
         shadowElevation = 6.dp,
@@ -101,12 +101,6 @@ internal fun MiniPlayerBar(
                     Modifier.weight(1f).onSizeChanged { motion.trackWidth = it.width.coerceAtLeast(1).toFloat() },
                 ) { item, current ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        val sourceLabel = when (item.source) {
-                            TrackSource.LOCAL -> "On This Device"
-                            TrackSource.ONLINE -> "Beta Stream"
-                            TrackSource.UNAVAILABLE -> "Unavailable"
-                        }
-
                         ArtworkImage(
                             url = item.artworkUrl,
                             fallbackUrl = if (current) fallbackArtworkUrl else null,
@@ -140,18 +134,11 @@ internal fun MiniPlayerBar(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Headphones,
-                                    contentDescription = null,
-                                    tint = PulseGreen,
-                                    modifier = Modifier.size(12.dp),
-                                )
+                                Icon(output.icon, null, Modifier.size(12.dp), tint = PulseGreen)
                                 Text(
-                                    text = sourceLabel,
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.Medium,
-                                    ),
+                                    text = output.label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontSize = 11.5.sp,
                                     color = PulseGreen,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,

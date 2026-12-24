@@ -38,10 +38,12 @@ android {
         applicationId = "com.pulse.music"
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
-        versionName = "1.0.6"
+        versionCode = 8
+        versionName = "1.0.7"
 
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner = if (providers.gradleProperty("multiAudioCheck").isPresent) {
+            "com.pulse.music.playback.MultiAudioCheck"
+        } else "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("String", "PULSE_CATALOG_URL", "\"$catalogUrl\"")
     }
@@ -103,6 +105,7 @@ dependencies {
 
     implementation(libs.androidx.navigation.compose)
 
+    implementation(libs.androidx.mediarouter)
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.session)
     implementation(libs.androidx.media3.common)

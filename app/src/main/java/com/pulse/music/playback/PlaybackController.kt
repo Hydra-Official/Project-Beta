@@ -10,6 +10,7 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.pulse.music.BuildConfig
+import com.pulse.music.playback.jam.JamController
 import com.pulse.music.data.repository.LibraryRepository
 import com.pulse.music.domain.model.PlaybackState
 import com.pulse.music.domain.model.RepeatMode
@@ -36,6 +37,7 @@ import javax.inject.Singleton
 class PlaybackController @Inject constructor(
     @ApplicationContext private val context: Context,
     private val libraryRepository: LibraryRepository,
+    val jam: JamController,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val queuePreparation = QueuePreparation(scope) { it.toMediaItem() }
@@ -131,6 +133,11 @@ class PlaybackController @Inject constructor(
         }
     }
 
+    fun joinJam(code: String) {
+        queuePreparation.finish()
+        jam.join(code)
+    }
+
     fun playTrack(
         track: Track,
         queue: List<Track> = listOf(track),
@@ -151,6 +158,7 @@ class PlaybackController @Inject constructor(
         shuffle: Boolean = false,
     ) {
         if (tracks.isEmpty()) return
+        if (jam.state.value.guest) jam.leave()
         val selectedAt = if (BuildConfig.DEBUG) SystemClock.elapsedRealtime() else null
         val playable = tracks.filter { it.isPlayable }
         if (playable.isEmpty()) {
@@ -187,6 +195,7 @@ class PlaybackController @Inject constructor(
     }
 
     fun togglePlayPause() {
+        if (jam.command()) return
         withController { controller ->
             if (controller.isPlaying || (controller.playWhenReady && controller.playbackState == Player.STATE_BUFFERING)) {
                 selectionStartedAt = null
@@ -204,6 +213,7 @@ class PlaybackController @Inject constructor(
     }
 
     fun skipNext() {
+        if (jam.state.value.guest) return
         withController { controller ->
             queuePreparation.finish()
             if (controller.hasNextMediaItem()) {
@@ -217,6 +227,7 @@ class PlaybackController @Inject constructor(
     }
 
     fun skipPrevious(restartIfElapsed: Boolean = true) {
+        if (jam.state.value.guest) return
         withController { controller ->
             queuePreparation.finish()
             if (restartIfElapsed && controller.currentPosition > RESTART_THRESHOLD_MS) {
@@ -231,6 +242,7 @@ class PlaybackController @Inject constructor(
     }
 
     fun seekTo(positionMs: Long) {
+        if (jam.command(positionMs)) return
         withController { controller ->
             val clamped = positionMs.coerceAtLeast(0L)
             controller.seekTo(clamped)
@@ -239,6 +251,7 @@ class PlaybackController @Inject constructor(
     }
 
     fun toggleShuffle() {
+        if (jam.state.value.guest) return
         withController { controller ->
             queuePreparation.finish()
             controller.shuffleModeEnabled = !controller.shuffleModeEnabled
@@ -247,6 +260,7 @@ class PlaybackController @Inject constructor(
     }
 
     fun cycleRepeatMode() {
+        if (jam.state.value.guest) return
         withController { controller ->
             controller.repeatMode = when (controller.repeatMode) {
                 Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
@@ -258,6 +272,7 @@ class PlaybackController @Inject constructor(
     }
 
     fun addToQueue(track: Track) {
+        if (jam.state.value.guest) return
         if (!track.isPlayable) {
             reportUnavailableTrack()
             return
@@ -273,6 +288,7 @@ class PlaybackController @Inject constructor(
     }
 
     fun playNext(track: Track) {
+        if (jam.state.value.guest) return
         if (!track.isPlayable) {
             reportUnavailableTrack()
             return
@@ -291,6 +307,7 @@ class PlaybackController @Inject constructor(
     }
 
     fun jumpToQueueIndex(index: Int) {
+        if (jam.state.value.guest) return
         withController { controller ->
             queuePreparation.finish()
             if (index in 0 until controller.mediaItemCount) {
@@ -302,6 +319,7 @@ class PlaybackController @Inject constructor(
     }
 
     fun removeFromQueue(index: Int) {
+        if (jam.state.value.guest) return
         withController { controller ->
             queuePreparation.finish()
             if (index in 0 until controller.mediaItemCount) {
@@ -313,6 +331,7 @@ class PlaybackController @Inject constructor(
     }
 
     fun moveQueueItem(fromIndex: Int, toIndex: Int) {
+        if (jam.state.value.guest) return
         withController { controller ->
             queuePreparation.finish()
             val count = controller.mediaItemCount
@@ -367,7 +386,7 @@ class PlaybackController @Inject constructor(
     }
 
     private fun recordTrackPlayed(track: Track) {
-        if (lastRecordedTrackId == track.id) return
+        if (track.isJam || lastRecordedTrackId == track.id) return
         lastRecordedTrackId = track.id
         scope.launch(Dispatchers.IO) {
             runCatching { libraryRepository.recordPlayed(track) }

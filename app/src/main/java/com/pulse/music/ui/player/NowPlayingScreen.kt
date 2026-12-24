@@ -31,6 +31,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MoreVert
@@ -91,6 +92,7 @@ import com.pulse.music.ui.theme.toLyricsCardTint
 @Composable
 internal fun NowPlayingScreen(
     playbackState: PlaybackState,
+    output: AudioOutput,
     lyricsState: LyricsUiState,
     isLiked: Boolean,
     onCollapse: () -> Unit,
@@ -103,6 +105,8 @@ internal fun NowPlayingScreen(
     onCycleRepeat: () -> Unit,
     onToggleLike: () -> Unit,
     onOpenQueue: () -> Unit,
+    onJam: () -> Unit = {},
+    jamActive: Boolean = false,
     onAddToPlaylist: () -> Unit,
     onMoreClick: () -> Unit,
     onRetryLyrics: () -> Unit,
@@ -149,12 +153,6 @@ internal fun NowPlayingScreen(
         sliderFraction
     } else {
         (displayedPositionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
-    }
-
-    val sourceLabel = when (track.source) {
-        TrackSource.LOCAL -> "On This Device"
-        TrackSource.ONLINE -> "Beta Stream"
-        TrackSource.UNAVAILABLE -> "Unavailable"
     }
 
     Box(
@@ -204,7 +202,7 @@ internal fun NowPlayingScreen(
                     modifier = Modifier.weight(1f),
                 ) {
                     Text(
-                        text = if (track.source == TrackSource.LOCAL) "Playing from Device" else "Playing from Beta",
+                        text = if (track.isJam) "Listening together" else if (track.source == TrackSource.LOCAL) "Playing from Device" else "Playing from Beta",
                         style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.5.sp),
                         color = Color.White.copy(alpha = 0.82f),
                     )
@@ -220,7 +218,7 @@ internal fun NowPlayingScreen(
                     )
                 }
 
-                IconButton(onClick = onMoreClick) {
+                IconButton(onClick = if (track.isJam) onJam else onMoreClick) {
                     Icon(
                         imageVector = Icons.Rounded.MoreVert,
                         contentDescription = "Track options",
@@ -307,7 +305,7 @@ internal fun NowPlayingScreen(
                             }
                         }
 
-                        SpotifyLikeButton(
+                        if (!track.isJam) SpotifyLikeButton(
                             isLiked = current && isLiked,
                             onClick = { if (current) onToggleLike() },
                             iconSize = 28.dp,
@@ -373,11 +371,11 @@ internal fun NowPlayingScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    IconButton(onClick = onToggleShuffle) {
+                    IconButton(onClick = onToggleShuffle, enabled = !track.isJam) {
                         Icon(
                             imageVector = Icons.Rounded.Shuffle,
                             contentDescription = "Shuffle",
-                            tint = if (playbackState.shuffleEnabled) PulseGreen else PulseTextPrimary,
+                            tint = if (track.isJam) PulseTextPrimary.copy(alpha = .25f) else if (playbackState.shuffleEnabled) PulseGreen else PulseTextPrimary,
                             modifier = Modifier.size(25.dp),
                         )
                     }
@@ -391,12 +389,13 @@ internal fun NowPlayingScreen(
 
                 IconButton(
                     onClick = onSkipPrevious,
+                    enabled = !track.isJam,
                     modifier = Modifier.size(48.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.SkipPrevious,
                         contentDescription = "Previous track",
-                        tint = PulseTextPrimary,
+                        tint = if (track.isJam) PulseTextPrimary.copy(alpha = .25f) else PulseTextPrimary,
                         modifier = Modifier.size(38.dp),
                     )
                 }
@@ -427,19 +426,20 @@ internal fun NowPlayingScreen(
 
                 IconButton(
                     onClick = onSkipNext,
+                    enabled = !track.isJam,
                     modifier = Modifier.size(48.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.SkipNext,
                         contentDescription = "Next track",
-                        tint = PulseTextPrimary,
+                        tint = if (track.isJam) PulseTextPrimary.copy(alpha = .25f) else PulseTextPrimary,
                         modifier = Modifier.size(38.dp),
                     )
                 }
 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     val repeatActive = playbackState.repeatMode != RepeatMode.OFF
-                    IconButton(onClick = onCycleRepeat) {
+                    IconButton(onClick = onCycleRepeat, enabled = !track.isJam) {
                         Icon(
                             imageVector = if (playbackState.repeatMode == RepeatMode.ONE) {
                                 Icons.Rounded.RepeatOne
@@ -447,7 +447,7 @@ internal fun NowPlayingScreen(
                                 Icons.Rounded.Repeat
                             },
                             contentDescription = "Repeat mode",
-                            tint = if (repeatActive) PulseGreen else PulseTextPrimary,
+                            tint = if (track.isJam) PulseTextPrimary.copy(alpha = .25f) else if (repeatActive) PulseGreen else PulseTextPrimary,
                             modifier = Modifier.size(25.dp),
                         )
                     }
@@ -462,7 +462,6 @@ internal fun NowPlayingScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Spotify Utility Row (Green Headphones + Source on left; PlaylistAdd + Queue on right)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -470,31 +469,19 @@ internal fun NowPlayingScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Headphones,
-                        contentDescription = null,
-                        tint = PulseGreen,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Text(
-                        text = sourceLabel,
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Medium,
-                        ),
-                        color = PulseGreen,
-                    )
-                }
+                AudioOutputButton(
+                    output = output,
+                    modifier = Modifier.weight(1f, fill = false).padding(end = 8.dp),
+                )
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    IconButton(
+                    IconButton(onClick = onJam, modifier = Modifier.size(38.dp)) {
+                        Icon(Icons.Rounded.Groups, "Jam", tint = if (jamActive) PulseGreen else PulseTextPrimary)
+                    }
+                    if (!track.isJam) IconButton(
                         onClick = onAddToPlaylist,
                         modifier = Modifier.size(38.dp),
                     ) {
@@ -505,7 +492,7 @@ internal fun NowPlayingScreen(
                             modifier = Modifier.size(22.dp),
                         )
                     }
-                    IconButton(
+                    if (!track.isJam) IconButton(
                         onClick = onOpenQueue,
                         modifier = Modifier.size(38.dp),
                     ) {
@@ -566,11 +553,13 @@ internal fun NowPlayingScreen(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
-                                Text(
-                                    text = listOfNotNull(track.genre, sourceLabel).joinToString(" • "),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = PulseTextSecondary,
-                                )
+                                track.genre?.takeIf { it.isNotBlank() }?.let { genre ->
+                                    Text(
+                                        text = genre,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = PulseTextSecondary,
+                                    )
+                                }
                             }
                             Spacer(modifier = Modifier.width(12.dp))
                             Surface(
@@ -617,6 +606,7 @@ internal fun NowPlayingScreen(
 private fun NowPlayingScreenPreview() {
     PulseTheme {
         NowPlayingScreen(
+            output = AudioOutput("Headphones", Icons.Rounded.Headphones),
             playbackState = PlaybackState(
                 currentTrack = Track(
                     id = "audius:demo",

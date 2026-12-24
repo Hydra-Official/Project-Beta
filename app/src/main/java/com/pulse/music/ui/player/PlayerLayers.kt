@@ -12,10 +12,13 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.SpeakerGroup
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pulse.music.domain.model.PlaybackState
 import com.pulse.music.domain.model.Track
 import com.pulse.music.playback.PlaybackController
+import com.pulse.music.playback.MultiAudio
 import com.pulse.music.ui.components.MiniPlayerBar
 import com.pulse.music.ui.components.PlayerMotion
 
@@ -29,12 +32,17 @@ internal fun PlayerLayers(
     enrichedArtworkUrl: String?,
     likedTrackIds: Set<String>,
     onOpenQueue: () -> Unit,
+    onJam: () -> Unit,
+    jamActive: Boolean,
     onAddToPlaylist: (Track) -> Unit,
     onMoreClick: (Track) -> Unit,
     onArtistClick: (String, String) -> Unit,
 ) {
     val state = playback.value
     val track = state.currentTrack ?: return
+    val singleOutput = rememberAudioOutput()
+    val multi by MultiAudio.settings.collectAsStateWithLifecycle()
+    val output = if (multi.enabled) AudioOutput("Multi Audio", Icons.Rounded.SpeakerGroup) else singleOutput
     val lyrics by playerViewModel.lyricsState.collectAsStateWithLifecycle()
     val toggleLike = { playerViewModel.toggleLike(track) }
     val liked = track.id in likedTrackIds
@@ -52,6 +60,7 @@ internal fun PlayerLayers(
             },
             motion = motion,
             playbackState = state,
+            output = output,
             lyricsState = lyrics,
             isLiked = liked,
             onCollapse = motion::collapse,
@@ -66,6 +75,8 @@ internal fun PlayerLayers(
             onCycleRepeat = playerViewModel::cycleRepeatMode,
             onToggleLike = toggleLike,
             onOpenQueue = onOpenQueue,
+            onJam = onJam,
+            jamActive = jamActive,
             onAddToPlaylist = { onAddToPlaylist(track) },
             onMoreClick = { onMoreClick(track) },
             onRetryLyrics = playerViewModel::retryLyrics,
@@ -83,6 +94,7 @@ internal fun PlayerLayers(
                 },
             motion = motion,
             playbackState = state,
+            output = output,
             isLiked = liked,
             fallbackArtworkUrl = enrichedArtworkUrl,
             onClick = motion::expand,
