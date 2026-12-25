@@ -28,7 +28,6 @@ data class Track(
     val playCount: Long = 0L,
     val source: TrackSource = TrackSource.ONLINE,
 ) {
-    val isJam: Boolean get() = id.startsWith("jam:")
     val isPlayable: Boolean get() = source != TrackSource.UNAVAILABLE && streamUrl.isNotBlank()
 }
 

@@ -22,8 +22,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.rounded.Favorite
@@ -95,8 +93,6 @@ fun HomeScreen(
     onOpenRecentlyPlayed: () -> Unit,
     onOpenUserPlaylist: (Long) -> Unit,
     onSettings: () -> Unit = {},
-    onJam: () -> Unit = {},
-    jamActive: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val bottomPadding = LocalBottomChromePadding.current + 16.dp
@@ -239,12 +235,6 @@ fun HomeScreen(
                                 onClick = { onSelectGenre(genre) },
                             )
                         }
-                    }
-                    TextButton(onClick = onJam) {
-                        val tint = if (jamActive) PulseGreen else PulseTextPrimary
-                        Icon(Icons.Rounded.Groups, null, tint = tint, modifier = Modifier.size(21.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text("Jam", color = tint, fontWeight = FontWeight.Bold)
                     }
                     IconButton(onClick = onSettings) {
                         Icon(Icons.Rounded.Settings, contentDescription = "Settings", tint = PulseTextPrimary)

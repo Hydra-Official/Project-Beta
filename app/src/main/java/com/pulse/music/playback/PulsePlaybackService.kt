@@ -22,9 +22,6 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.pulse.music.BuildConfig
 import com.pulse.music.MainActivity
-import com.pulse.music.playback.jam.JamController
-import com.pulse.music.playback.jam.JamDataSource
-import androidx.media3.datasource.DataSource
 import com.pulse.music.data.catalog.OnlineCatalog
 import com.pulse.music.domain.model.CATALOG_HOST
 import com.pulse.music.domain.model.CATALOG_SCHEME
@@ -50,7 +47,6 @@ class PulsePlaybackService : MediaSessionService() {
     @Inject
     lateinit var onlineCatalog: OnlineCatalog
 
-    @Inject lateinit var jam: JamController
 
     private var mediaSession: MediaSession? = null
 
@@ -87,8 +83,7 @@ class PulsePlaybackService : MediaSessionService() {
             .setFlags(CacheDataSource.FLAG_BLOCK_ON_CACHE or CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
 
         // Resolve the bridge only on a cache miss. Local URIs bypass the audio cache.
-        val normalSource = DefaultDataSource.Factory(this, cachedFactory)
-        val dataSourceFactory = DataSource.Factory { JamDataSource(normalSource.createDataSource(), jam) }
+        val dataSourceFactory = DefaultDataSource.Factory(this, cachedFactory)
 
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
@@ -114,7 +109,6 @@ class PulsePlaybackService : MediaSessionService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
 
-        jam.attach(player)
         val launchIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra(EXTRA_OPEN_NOW_PLAYING, true)
@@ -144,7 +138,6 @@ class PulsePlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
-        jam.detach()
         MultiAudio.stop()
         mediaSession?.run {
             player.release()

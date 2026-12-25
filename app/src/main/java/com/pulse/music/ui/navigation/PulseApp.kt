@@ -88,7 +88,6 @@ import com.pulse.music.ui.library.LibraryScreen
 import com.pulse.music.ui.library.LibraryViewModel
 import com.pulse.music.ui.library.ImportProgress
 import com.pulse.music.ui.player.PlayerLayers
-import com.pulse.music.ui.player.JamSheet
 import com.pulse.music.ui.player.PlayerViewModel
 import com.pulse.music.ui.player.QueueBottomSheet
 import com.pulse.music.ui.search.SearchScreen
@@ -131,8 +130,6 @@ fun PulseApp(
     val likedTrackIds by playerViewModel.likedTrackIds.collectAsStateWithLifecycle()
     val playlists by playerViewModel.playlists.collectAsStateWithLifecycle()
 
-    val jam by playerViewModel.jam.state.collectAsStateWithLifecycle()
-    var showJam by remember { mutableStateOf(false) }
     var showQueueSheet by remember { mutableStateOf(false) }
     var trackMenuContext by remember { mutableStateOf<TrackMenuContext?>(null) }
     var addToPlaylistTrack by remember { mutableStateOf<Track?>(null) }
@@ -219,8 +216,6 @@ fun PulseApp(
                                 val state by vm.uiState.collectAsStateWithLifecycle()
                                 HomeScreen(
                                     modifier = layer,
-                                    onJam = { showJam = true },
-                                    jamActive = jam.active,
                                     onSettings = { navController.navigate(SettingsRoute) { launchSingleTop = true } },
                                     uiState = state,
                                     playbackState = playbackState,
@@ -531,26 +526,9 @@ fun PulseApp(
                     enrichedArtworkUrl = enrichedArtworkUrl,
                     likedTrackIds = likedTrackIds,
                     onOpenQueue = { showQueueSheet = true },
-                    onJam = { showJam = true },
-                    jamActive = jam.active,
                     onAddToPlaylist = { addToPlaylistTrack = it },
                     onMoreClick = { trackMenuContext = TrackMenuContext(it) },
                     onArtistClick = navigateToArtist,
-                )
-            }
-
-            if (showJam) {
-                JamSheet(
-                    state = jam,
-                    onCreate = playerViewModel.jam::create,
-                    onJoin = playerViewModel::joinJam,
-                    onLeave = playerViewModel.jam::leave,
-                    onChoose = {
-                        showJam = false
-                        motion.collapse()
-                        navController.navigate(LocalMusicRoute) { launchSingleTop = true }
-                    },
-                    onDismiss = { showJam = false },
                 )
             }
 

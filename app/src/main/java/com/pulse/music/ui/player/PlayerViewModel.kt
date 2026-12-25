@@ -36,9 +36,6 @@ class PlayerViewModel @Inject constructor(
     private val artworkEnricher: ArtworkEnricher,
 ) : ViewModel() {
 
-    val jam = playbackController.jam
-    fun joinJam(code: String) = playbackController.joinJam(code)
-
     val playbackState: StateFlow<PlaybackState> = playbackController.playbackState
 
     val likedTrackIds: StateFlow<Set<String>> = libraryRepository.observeLikedTrackIds()
@@ -54,7 +51,7 @@ class PlayerViewModel @Inject constructor(
         lyricsRefreshTick,
     ) { track, tick -> track to tick }
         .flatMapLatest { (track, tick) ->
-            if (track == null || track.isJam) {
+            if (track == null) {
                 flow { emit(LyricsUiState.Idle) }
             } else {
                 flow {
@@ -71,7 +68,7 @@ class PlayerViewModel @Inject constructor(
         .flatMapLatest { track ->
             flow {
                 emit(null)
-                if (track != null && !track.isJam) {
+                if (track != null) {
                     emit(artworkEnricher.resolveFallbackArtwork(track))
                 }
             }
@@ -105,19 +102,11 @@ class PlayerViewModel @Inject constructor(
     fun clearError() = playbackController.clearError()
 
     fun playNext(track: Track) {
-        if (jam.state.value.guest) {
-            _messages.tryEmit("The host chooses songs during a Jam.")
-            return
-        }
         playbackController.playNext(track)
         if (track.isPlayable) _messages.tryEmit("Playing next: ${track.title}")
     }
 
     fun addToQueue(track: Track) {
-        if (jam.state.value.guest) {
-            _messages.tryEmit("The host chooses songs during a Jam.")
-            return
-        }
         playbackController.addToQueue(track)
         if (track.isPlayable) _messages.tryEmit("Added to queue: ${track.title}")
     }
@@ -127,17 +116,12 @@ class PlayerViewModel @Inject constructor(
     fun moveQueueItem(from: Int, to: Int) = playbackController.moveQueueItem(from, to)
 
     fun saveLiked(track: Track) {
-        if (track.isJam) return
         viewModelScope.launch {
             _messages.tryEmit(if (libraryRepository.saveLiked(track)) "Saved to Liked Songs" else "Already in Liked Songs")
         }
     }
 
     fun toggleLike(track: Track) {
-        if (track.isJam) {
-            _messages.tryEmit("Jam audio is available only during the session.")
-            return
-        }
         viewModelScope.launch {
             val nowLiked = libraryRepository.toggleLike(track)
             _messages.tryEmit(if (nowLiked) "Saved to Liked Songs" else "Removed from Liked Songs")
@@ -145,7 +129,6 @@ class PlayerViewModel @Inject constructor(
     }
 
     fun addTrackToPlaylist(playlist: UserPlaylist, track: Track) {
-        if (track.isJam) return
         viewModelScope.launch {
             libraryRepository.addTrackToPlaylist(playlist.id, track)
             _messages.tryEmit("Added to ${playlist.name}")
@@ -153,7 +136,6 @@ class PlayerViewModel @Inject constructor(
     }
 
     fun createPlaylistAndAddTrack(name: String, description: String, track: Track) {
-        if (track.isJam) return
         viewModelScope.launch {
             val id = libraryRepository.createPlaylist(name, description)
             libraryRepository.addTrackToPlaylist(id, track)
